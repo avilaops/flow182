@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html, body {
+  background: #07070A;
+  color: #fff;
+  font-family: 'Inter', system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+* { box-sizing: border-box; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #1A1A22; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #2A2A33; }
+
+.glow-pink { box-shadow: 0 0 60px rgba(255, 61, 127, 0.4); }
+.glow-purple { box-shadow: 0 0 60px rgba(123, 92, 255, 0.4); }
+
+.gradient-text {
+  background: linear-gradient(135deg, #FF3D7F 0%, #FF7847 50%, #7B5CFF 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-white;
+  background: linear-gradient(135deg, #FF3D7F, #FF7847);
+  transition: all 0.2s;
+}
+.btn-primary:hover { transform: translateY(-1px); box-shadow: 0 10px 30px rgba(255,61,127,0.4); }
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full font-semibold text-white border border-white/10 hover:bg-white/5 transition;
+}
+
+.card {
+  @apply rounded-2xl border border-white/10 bg-white/[0.02] backdrop-blur-sm;
+}
+
+.aurora {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(60% 50% at 20% 20%, rgba(255,61,127,0.25), transparent 60%),
+    radial-gradient(50% 50% at 80% 30%, rgba(123,92,255,0.25), transparent 60%),
+    radial-gradient(70% 60% at 50% 100%, rgba(255,120,71,0.35), transparent 60%);
+  filter: blur(40px);
+  pointer-events: none;
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 3s infinite;
+}
