@@ -44,54 +44,63 @@ jobs:
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Upload release
+      - name: Build .env file locally
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          cat > flow182.env <<'EOF'
+          NODE_ENV=production
+          PORT=3182
+          HOSTNAME=0.0.0.0
+          NEXT_PUBLIC_APP_URL=https://flow182.avilaops.com
+          GROQ_MODEL=llama-3.3-70b-versatile
+          EOF
+          # append secrets safely (no shell interpolation)
+          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >> flow182.env
+          printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" >> flow182.env
+          printf 'JWT_SECRET=%s\n' "$JWT_SECRET" >> flow182.env
+
+      - name: Upload release & env
         run: |
           REL=$(date +%Y%m%d-%H%M%S)
           echo "REL=$REL" >> $GITHUB_ENV
           ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/flow182/releases/$REL /opt/flow182/shared /var/log/flow182"
           scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/releases/$REL/
+          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/shared/.env.new
 
       - name: Activate release
+        env:
+          REL: ${{ env.REL }}
+          PG_SUPERPASSWORD: ${{ secrets.PG_SUPERPASSWORD }}
         run: |
-          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} bash <<EOF
-            set -e
-            REL=${{ env.REL }}
-            cd /opt/flow182/releases/\$REL
-            tar -xzf release.tar.gz
-            rm release.tar.gz
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
+            "REL='$REL' PG_SUPERPASSWORD='$PG_SUPERPASSWORD' bash -s" <<'REMOTE'
+          set -e
+          mv -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env
+          chmod 600 /opt/flow182/shared/.env
 
-            # bootstrap shared .env on first deploy
-            if [ ! -f /opt/flow182/shared/.env ]; then
-              cat > /opt/flow182/shared/.env <<ENV
-          NODE_ENV=production
-          PORT=3182
-          HOSTNAME=0.0.0.0
-          NEXT_PUBLIC_APP_URL=https://flow182.avilaops.com
-          DATABASE_URL=${{ secrets.DATABASE_URL }}
-          GROQ_API_KEY=${{ secrets.GROQ_API_KEY }}
-          GROQ_MODEL=llama-3.3-70b-versatile
-          JWT_SECRET=${{ secrets.JWT_SECRET }}
-          ENV
-              chmod 600 /opt/flow182/shared/.env
-            fi
-            ln -sf /opt/flow182/shared/.env /opt/flow182/releases/\$REL/.env
+          cd "/opt/flow182/releases/$REL"
+          tar -xzf release.tar.gz
+          rm release.tar.gz
+          ln -sf /opt/flow182/shared/.env "/opt/flow182/releases/$REL/.env"
 
-            # apply schema (idempotent — uses CREATE IF NOT EXISTS)
-            if [ -n "${{ secrets.PG_SUPERPASSWORD }}" ]; then
-              export PGPASSWORD="${{ secrets.PG_SUPERPASSWORD }}"
-              psql -U postgres -h 127.0.0.1 -d flow182 -f db/schema.sql || true
-              unset PGPASSWORD
-            fi
+          if [ -n "$PG_SUPERPASSWORD" ]; then
+            export PGPASSWORD="$PG_SUPERPASSWORD"
+            psql -U postgres -h 127.0.0.1 -d flow182 -f db/schema.sql || true
+            unset PGPASSWORD
+          fi
 
-            command -v pm2 >/dev/null || npm install -g pm2
+          command -v pm2 >/dev/null || npm install -g pm2
 
-            ln -sfn /opt/flow182/releases/\$REL /opt/flow182/current
-            cd /opt/flow182/current
-            pm2 startOrReload ecosystem.config.cjs --update-env
-            pm2 save
+          ln -sfn "/opt/flow182/releases/$REL" /opt/flow182/current
+          cd /opt/flow182/current
+          pm2 startOrReload ecosystem.config.cjs --update-env
+          pm2 save
 
-            cd /opt/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
-          EOF
+          cd /opt/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          REMOTE
 
       - name: Cloudflare DNS (idempotent)
         env:
