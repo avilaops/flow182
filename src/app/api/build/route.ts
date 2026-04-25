@@ -20,8 +20,8 @@ export async function POST(req: NextRequest) {
         { role: 'system', content: SYSTEM_PROMPT_BUILDER },
         ...messages.map((m: any) => ({ role: m.role, content: m.content })),
       ],
-      temperature: 0.7,
-      max_tokens: 8000,
+      temperature: 0.6,
+      max_tokens: 16000,
     });
     const reply = completion.choices[0]?.message?.content || '';
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
