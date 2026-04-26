@@ -20,7 +20,7 @@ export async function GET() {
   try {
     const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
       cache: 'no-store',
-      signal: AbortSignal.timeout(2000),
+      signal: AbortSignal.timeout(5000),
       headers: OLLAMA_API_KEY ? { Authorization: `Bearer ${OLLAMA_API_KEY}` } : {},
     });
     online = r.ok;

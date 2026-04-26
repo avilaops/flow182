@@ -98,6 +98,24 @@ export default async function TemplatesPage() {
           )}
         </header>
 
+        {/* CTA destacado: caminho guiado (questionário + classificador + template) */}
+        <Link
+          href={user ? '/onboarding' : '/signup?next=/onboarding'}
+          className="card relative mb-8 flex items-center justify-between gap-4 overflow-hidden p-5 transition hover:-translate-y-0.5 hover:border-white/20"
+        >
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-flow-pink/20 via-flow-purple/20 to-flow-orange/20" />
+          <div className="flex items-center gap-3">
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-flow-pink via-flow-purple to-flow-orange">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <div className="text-sm font-semibold">Não sabe por onde começar? Use o assistente guiado</div>
+              <div className="text-xs text-white/60">6 perguntas rápidas → IA escolhe template, blocos e gera seu app</div>
+            </div>
+          </div>
+          <span className="text-xs text-white/70 group-hover:text-white">Começar →</span>
+        </Link>
+
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
           {TEMPLATES.map((t) => {
             const Icon = ICONS[t.icon] || Sparkles;
