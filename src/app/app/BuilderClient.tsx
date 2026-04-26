@@ -67,6 +67,7 @@ function Inner({ user }: { user: SessionUser }) {
   const [metaError, setMetaError] = useState<string | null>(null);
   const [draftTemplate, setDraftTemplate] = useState<string>('');
   const [draftBlocks, setDraftBlocks] = useState<string[]>([]);
+  const [rebuilding, setRebuilding] = useState(false);
   const [registry, setRegistry] = useState<{ templates: Array<{ id: string; name: string; short: string; defaultBlocks: string[] }>; blocks: Array<{ id: string; name: string; description: string }> } | null>(null);
   // Single-model: o backend ignora qualquer model enviado pelo cliente e usa
   // sempre o modelo configurado em OLLAMA_MODEL. Buscamos o id canônico via
@@ -660,7 +661,28 @@ function Inner({ user }: { user: SessionUser }) {
                     >{savingMeta ? 'Salvando…' : 'Salvar alterações'}</button>
                   </div>
                 ) : (
-                  <div className="flex items-center justify-end">
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      disabled={rebuilding || !projectId}
+                      onClick={async () => {
+                        if (!projectId) return;
+                        if (!confirm('Regenerar app a partir do contrato? Vai sobrescrever o HTML atual.')) return;
+                        setRebuilding(true);
+                        try {
+                          const res = await fetch(`/api/projects/${projectId}/rebuild`, { method: 'POST' });
+                          const j = await res.json().catch(() => ({}));
+                          if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`);
+                          if (j.html) setCurrentHtml(j.html);
+                          setMessages((m) => [...m, { role: 'assistant', content: j.reply || '✅ App regenerado a partir do contrato.', html: j.html }]);
+                          setTab('preview');
+                        } catch (err: any) {
+                          setMessages((m) => [...m, { role: 'assistant', content: '❌ ' + (err?.message || 'Erro ao regenerar') }]);
+                        } finally {
+                          setRebuilding(false);
+                        }
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border border-cf-orange/40 bg-cf-orange/10 px-3 py-1.5 text-xs text-cf-orange hover:bg-cf-orange/20 disabled:opacity-50"
+                    ><RefreshCw className={`h-3 w-3 ${rebuilding ? 'animate-spin' : ''}`} /> {rebuilding ? 'Regenerando…' : 'Regenerar do contrato'}</button>
                     <button
                       onClick={() => {
                         setDraftTemplate(builderMeta.templateId || '');
