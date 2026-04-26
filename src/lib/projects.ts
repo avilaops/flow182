@@ -11,6 +11,9 @@ export type Project = {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  template_id: string | null;
+  blocks_json: string[] | null;
+  schema_json: unknown | null;
 };
 
 export type ChatMessageRow = {
@@ -35,7 +38,8 @@ function makeSlug(name: string): string {
 
 export async function listUserProjects(userId: number): Promise<Project[]> {
   return query<Project>(
-    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at
+    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
+            template_id, blocks_json, schema_json
        FROM projects
       WHERE user_id = $1
       ORDER BY updated_at DESC
@@ -65,7 +69,8 @@ export async function getProject(
   projectId: number
 ): Promise<Project | null> {
   return queryOne<Project>(
-    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at
+    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
+            template_id, blocks_json, schema_json
        FROM projects
       WHERE id = $1 AND user_id = $2`,
     [projectId, userId]
