@@ -192,7 +192,8 @@ export async function forkPublicProject(
   slug: string
 ): Promise<Project | null> {
   const src = await queryOne<Project>(
-    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at
+    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
+            template_id, blocks_json, schema_json
        FROM projects WHERE slug = $1 AND is_public = TRUE`,
     [slug]
   );
@@ -201,12 +202,39 @@ export async function forkPublicProject(
   const cloneName = `${src.name} (fork)`;
   const cloned = await createProject(newOwnerId, cloneName, src.description || undefined);
   if (html) await saveHtml(cloned.id, html);
+  if (src.template_id || src.blocks_json || src.schema_json) {
+    await query(
+      `UPDATE projects SET template_id = $2, blocks_json = $3::jsonb, schema_json = $4::jsonb,
+                            updated_at = NOW() WHERE id = $1`,
+      [cloned.id, src.template_id, JSON.stringify(src.blocks_json || []), JSON.stringify(src.schema_json || null)]
+    );
+  }
   await query(
     `INSERT INTO chat_messages (project_id, role, content)
      VALUES ($1, 'system', $2)`,
     [cloned.id, `Forkado a partir de /share/${src.slug}`]
   );
   return cloned;
+}
+
+export async function duplicateProject(
+  userId: number,
+  projectId: number
+): Promise<Project | null> {
+  const src = await getProject(userId, projectId);
+  if (!src) return null;
+  const html = await getLatestHtml(src.id);
+  const cloneName = `${src.name} (cópia)`;
+  const cloned = await createProject(userId, cloneName, src.description || undefined);
+  if (html) await saveHtml(cloned.id, html);
+  if (src.template_id || src.blocks_json || src.schema_json) {
+    await query(
+      `UPDATE projects SET template_id = $2, blocks_json = $3::jsonb, schema_json = $4::jsonb,
+                            updated_at = NOW() WHERE id = $1`,
+      [cloned.id, src.template_id, JSON.stringify(src.blocks_json || []), JSON.stringify(src.schema_json || null)]
+    );
+  }
+  return getProject(userId, cloned.id);
 }
 
 export async function getProjectAuthor(projectId: number): Promise<{ name: string | null } | null> {

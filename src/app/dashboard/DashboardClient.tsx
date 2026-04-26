@@ -63,6 +63,13 @@ export default function DashboardClient({
     if (r.ok) setProjects((ps) => ps.filter((p) => p.id !== id));
   };
 
+  const duplicate = async (id: number) => {
+    const r = await fetch(`/api/projects/${id}/duplicate`, { method: 'POST' });
+    if (!r.ok) { alert('Falha ao duplicar projeto'); return; }
+    const j = await r.json().catch(() => ({}));
+    if (j.project) setProjects((ps) => [j.project, ...ps]);
+  };
+
   const copyLink = async (slug: string, id: number) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/share/${slug}`);
@@ -210,6 +217,13 @@ export default function DashboardClient({
                         <Lock className="h-3 w-3" /> Privado
                       </span>
                     )}
+                    <button
+                      onClick={() => duplicate(p.id)}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-cf-orange group-hover:opacity-100"
+                      title="Duplicar"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
                     <button
                       onClick={() => remove(p.id)}
                       className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-red-400 group-hover:opacity-100"
