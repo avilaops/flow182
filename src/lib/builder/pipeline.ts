@@ -7,6 +7,7 @@ import {
   type TemplateId,
 } from './templates';
 import type { OnboardingAnswers } from './questionnaire';
+import { generateSchema, type SchemaPlan } from './schema-generator';
 
 /**
  * Pipeline de orquestração: respostas do questionário → template + blocos
@@ -22,6 +23,7 @@ export interface ClassifierResult {
   templateId: TemplateId;
   blocks: BlockId[];
   vars: Record<string, string>;
+  schema: SchemaPlan;
 }
 
 /**
@@ -64,10 +66,13 @@ export function classify(answers: OnboardingAnswers): ClassifierResult {
     module3: deriveDomainModule(answers.data_domain),
   };
 
+  const schema = generateSchema(answers.data_domain ?? '');
+
   return {
     templateId,
     blocks: Array.from(blocks),
     vars,
+    schema,
   };
 }
 
@@ -108,22 +113,37 @@ function deriveDomainModule(dataDomain?: string): string {
  */
 export function buildPromptFromClassifier(c: ClassifierResult): string {
   const tpl = getTemplate(c.templateId)!;
-  return composePrompt(tpl, c.vars, c.blocks);
+  return composePrompt(tpl, c.vars, c.blocks, c.schema);
 }
 
 export function composePrompt(
   template: Template,
   vars: Record<string, string>,
   blocks: BlockId[],
+  schema?: SchemaPlan,
 ): string {
   const rendered = renderTemplatePrompt(template, vars);
   const blocksMd = renderBlocksForPrompt(blocks);
+
+  const schemaSection =
+    schema && schema.tables.length
+      ? `\nModelo de dados detectado (use estes nomes de tabela/coluna em mocks e tabelas):\n${schema.tables
+          .map(
+            t =>
+              `- **${t.label}** (\`${t.name}\`): ${t.columns
+                .filter(c => c.name !== 'created_at' && c.name !== 'updated_at')
+                .map(c => c.name)
+                .join(', ')}`,
+          )
+          .join('\n')}\n`
+      : '';
+
   return `Template selecionado: **${template.name}** — ${template.short}
 
 ${rendered}
 
 Blocos obrigatórios (use TODOS, sem inventar variantes):
 ${blocksMd}
-
+${schemaSection}
 Lembre-se: gere UM ÚNICO arquivo HTML self-contained conforme as regras do sistema.`;
 }

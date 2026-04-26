@@ -109,12 +109,20 @@ export default function DashboardClient({
                 : `Você tem ${projects.length} app${projects.length === 1 ? '' : 's'}.`}
             </p>
           </div>
-          <Link
-            href="/app"
-            className="btn-primary inline-flex items-center gap-2 self-start md:self-auto"
-          >
-            <Plus className="h-4 w-4" /> Novo app
-          </Link>
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <Link
+              href="/onboarding"
+              className="inline-flex items-center gap-2 rounded-lg border border-white/15 bg-gradient-to-r from-flow-pink/20 via-flow-purple/20 to-flow-orange/20 px-4 py-2 text-sm font-medium text-white hover:border-white/30"
+            >
+              <Sparkles className="h-4 w-4" /> Assistente guiado
+            </Link>
+            <Link
+              href="/app"
+              className="btn-primary inline-flex items-center gap-2"
+            >
+              <Plus className="h-4 w-4" /> Novo app
+            </Link>
+          </div>
         </div>
 
         {projects.length > 0 && (
@@ -214,8 +222,8 @@ function EmptyState() {
       <p className="mb-6 text-sm text-white/60">
         Descreva uma ideia em português, deixe a IA construir e itere por chat.
       </p>
-      <Link href="/app" className="btn-primary inline-flex items-center gap-2">
-        <Plus className="h-4 w-4" /> Criar agora
+      <Link href="/onboarding" className="btn-primary inline-flex items-center gap-2">
+        <Sparkles className="h-4 w-4" /> Criar agora
       </Link>
     </div>
   );

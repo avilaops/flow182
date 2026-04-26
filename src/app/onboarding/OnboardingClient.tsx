@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, ChevronRight, ChevronLeft, Sparkles } from 'lucide-react';
+import { Loader2, ChevronRight, ChevronLeft, Sparkles, Database, Boxes } from 'lucide-react';
 
 import type {
   OnboardingAnswers,
@@ -15,6 +15,15 @@ interface SchemaResponse {
   blocks: { id: string; name: string; category: string }[];
 }
 
+interface PreviewResponse {
+  templateId: string;
+  blocks: string[];
+  schema: {
+    tables: { name: string; label: string; columns: { name: string; type: string }[] }[];
+    sql: string;
+  };
+}
+
 export default function OnboardingClient() {
   const router = useRouter();
   const [schema, setSchema] = useState<SchemaResponse | null>(null);
@@ -22,6 +31,8 @@ export default function OnboardingClient() {
   const [answers, setAnswers] = useState<OnboardingAnswers>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<PreviewResponse | null>(null);
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   useEffect(() => {
     fetch('/api/onboarding/schema', { cache: 'no-store' })
@@ -29,6 +40,33 @@ export default function OnboardingClient() {
       .then(setSchema)
       .catch(() => setError('Falha ao carregar questionário.'));
   }, []);
+
+  // Carrega o preview quando o usuário chega no último passo (nome do app)
+  // e tem respostas suficientes para o classificador inferir algo útil.
+  const questionsLen = schema?.questions.length ?? 0;
+  const isOnNameStep = step === questionsLen;
+  useEffect(() => {
+    if (!isOnNameStep) return;
+    if (!answers.project_type) return;
+    let cancelled = false;
+    setPreviewLoading(true);
+    fetch('/api/onboarding/preview', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ answers }),
+    })
+      .then(r => r.json())
+      .then((data: PreviewResponse) => {
+        if (!cancelled) setPreview(data);
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPreviewLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isOnNameStep, answers]);
 
   const questions = schema?.questions ?? [];
   // +1 step extra no final para o nome do app.
@@ -176,6 +214,59 @@ export default function OnboardingClient() {
                 className="w-full px-4 py-3 rounded-xl border border-slate-700 bg-slate-800/40 focus:border-orange-500 focus:outline-none"
                 autoFocus
               />
+
+              {/* Preview do que será gerado (template + blocos + schema) */}
+              <div className="mt-6 space-y-4">
+                {previewLoading && (
+                  <div className="flex items-center gap-2 text-xs text-slate-400">
+                    <Loader2 size={14} className="animate-spin" />
+                    Calculando arquitetura…
+                  </div>
+                )}
+
+                {preview && (
+                  <>
+                    <div className="rounded-xl border border-slate-700/60 bg-slate-800/30 p-4">
+                      <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-400 mb-2">
+                        <Boxes size={14} /> Blocos selecionados
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        {preview.blocks.map(b => (
+                          <span
+                            key={b}
+                            className="px-2 py-1 rounded-md bg-slate-700/60 text-xs text-slate-200"
+                          >
+                            {b}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+
+                    {preview.schema.tables.length > 0 && (
+                      <div className="rounded-xl border border-slate-700/60 bg-slate-800/30 p-4">
+                        <div className="flex items-center gap-2 text-xs uppercase tracking-wider text-slate-400 mb-2">
+                          <Database size={14} /> Modelo de dados
+                        </div>
+                        <ul className="space-y-1 text-sm">
+                          {preview.schema.tables.map(t => (
+                            <li key={t.name}>
+                              <span className="font-medium text-slate-100">{t.label}</span>{' '}
+                              <span className="text-slate-400">
+                                ({t.columns
+                                  .filter(
+                                    c => c.name !== 'created_at' && c.name !== 'updated_at',
+                                  )
+                                  .map(c => c.name)
+                                  .join(', ')})
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
             </>
           )}
 
