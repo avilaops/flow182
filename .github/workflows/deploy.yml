@@ -25,7 +25,8 @@ jobs:
           # Build-time env so server route modules that touch JWT/DB don't throw
           # during Next.js page-data collection. Real runtime values are set on
           # the server via /opt/flow182/shared/.env.
-          NODE_ENV: production
+          # NOTE: do NOT set NODE_ENV=production here — npm ci would skip
+          # devDependencies and break the build (missing tsconfig paths/types).
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
