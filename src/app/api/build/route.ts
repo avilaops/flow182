@@ -13,6 +13,8 @@ import {
 import { guardInput, guardOutput, type GuardFlag } from '@/lib/llm-guard';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { logLlmCall } from '@/lib/llm-log';
+import { renderBlocksForPrompt } from '@/lib/builder/blocks';
+import { getTemplate } from '@/lib/builder/templates';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -119,9 +121,13 @@ export async function POST(req: NextRequest) {
     usedModel = DEFAULT_MODEL_ID;
 
     // ---- Project resolution -------------------------------------------
+    let existingProject: Awaited<ReturnType<typeof getProject>> | null = null;
     if (typeof project_id === 'number' && Number.isFinite(project_id)) {
       const proj = await getProject(user.id, project_id);
-      if (proj) projectId = proj.id;
+      if (proj) {
+        projectId = proj.id;
+        existingProject = proj;
+      }
     }
     if (!projectId) {
       const name = deriveProjectName(lastUser.content);
@@ -130,6 +136,31 @@ export async function POST(req: NextRequest) {
     }
 
     await appendMessage(projectId, 'user', lastUser.content);
+
+    // ---- Builder meta context (template/blocks/schema) -----------------
+    // When refining an existing project that was created via /onboarding,
+    // remind the model of the original contract so it doesn't drift.
+    let builderContextMsg: string | null = null;
+    if (existingProject) {
+      const tplId = existingProject.template_id;
+      const blocks = Array.isArray(existingProject.blocks_json) ? existingProject.blocks_json : [];
+      const schema = existingProject.schema_json as { sql?: string } | null;
+      const parts: string[] = [];
+      if (tplId) {
+        const tpl = getTemplate(tplId);
+        if (tpl) parts.push(`Template fixo: **${tpl.name}** (${tpl.id}).`);
+      }
+      if (blocks.length) {
+        const rendered = renderBlocksForPrompt(blocks);
+        if (rendered) parts.push(`Blocos obrigatórios (reuse, não reescreva):\n${rendered}`);
+      }
+      if (schema && typeof schema.sql === 'string' && schema.sql.trim()) {
+        parts.push(`Modelo de dados (CREATE TABLE pré-acordado, mantenha mesmas colunas/nomes):\n\`\`\`sql\n${schema.sql.trim()}\n\`\`\``);
+      }
+      if (parts.length) {
+        builderContextMsg = `CONTEXTO DO PROJETO (não invente novo stack, mantenha contrato):\n\n${parts.join('\n\n')}`;
+      }
+    }
 
     // ---- LLM call ------------------------------------------------------
     const compact = compactHistory(
@@ -140,6 +171,7 @@ export async function POST(req: NextRequest) {
     );
     const baseMessages = [
       { role: 'system' as const, content: SYSTEM_PROMPT_BUILDER },
+      ...(builderContextMsg ? [{ role: 'system' as const, content: builderContextMsg }] : []),
       ...compact,
     ];
 
