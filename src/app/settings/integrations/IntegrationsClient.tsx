@@ -111,13 +111,13 @@ export default function IntegrationsClient({
                     size="sm"
                     onClick={disconnect}
                     disabled={busy === 'disconnect'}
-                    icon={busy === 'disconnect' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
+                    leftIcon={busy === 'disconnect' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unplug className="h-4 w-4" />}
                   >
                     Desconectar
                   </Button>
                 ) : (
                   <a href="/api/integrations/github/connect">
-                    <Button size="sm" icon={<Plug className="h-4 w-4" />}>
+                    <Button size="sm" leftIcon={<Plug className="h-4 w-4" />}>
                       Conectar GitHub
                     </Button>
                   </a>
