@@ -6,7 +6,7 @@ import {
   Send, Sparkles, Loader2, Code2, Eye, Download, LogOut,
   Paperclip, Palette, Plug, RefreshCw, Copy, Check,
   FolderOpen, Plus, Trash2, Pencil,
-  Globe, Lock, Share2, LayoutGrid,
+  Globe, Lock, Share2, LayoutGrid, Database,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
 
@@ -59,8 +59,9 @@ function Inner({ user }: { user: SessionUser }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentHtml, setCurrentHtml] = useState<string>('');
-  const [tab, setTab] = useState<'preview' | 'code'>('preview');
+  const [tab, setTab] = useState<'preview' | 'code' | 'data'>('preview');
   const [copied, setCopied] = useState(false);
+  const [builderMeta, setBuilderMeta] = useState<{ templateId: string | null; blocks: string[]; schemaSql: string; schemaTables: Array<{ name: string; label: string; columns: Array<{ name: string; type: string }> }> } | null>(null);
   // Single-model: o backend ignora qualquer model enviado pelo cliente e usa
   // sempre o modelo configurado em OLLAMA_MODEL. Buscamos o id canônico via
   // /api/models para exibir o label correto na UI.
@@ -117,6 +118,17 @@ function Inner({ user }: { user: SessionUser }) {
         setProjectName(j?.project?.name || '');
         setProjectSlug(j?.project?.slug || '');
         setIsPublic(!!j?.project?.is_public);
+        // Builder metadata (template_id / blocks_json / schema_json)
+        const tplId: string | null = (typeof j?.project?.template_id === 'string' && j.project.template_id) || null;
+        const blocks: string[] = Array.isArray(j?.project?.blocks_json) ? j.project.blocks_json : [];
+        const schema = j?.project?.schema_json && typeof j.project.schema_json === 'object' ? j.project.schema_json : null;
+        const schemaSql: string = typeof schema?.sql === 'string' ? schema.sql : '';
+        const schemaTables = Array.isArray(schema?.tables) ? schema.tables : [];
+        if (tplId || blocks.length || schemaSql) {
+          setBuilderMeta({ templateId: tplId, blocks, schemaSql, schemaTables });
+        } else {
+          setBuilderMeta(null);
+        }
         const msgs: Msg[] = (Array.isArray(j?.messages) ? j.messages : [])
           .filter((m: any) => m?.role === 'user' || m?.role === 'assistant')
           .map((m: any) => ({ role: m.role, content: m.content }));
@@ -529,6 +541,12 @@ function Inner({ user }: { user: SessionUser }) {
               onClick={() => setTab('code')}
               className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${tab === 'code' ? 'bg-white text-black' : 'text-white/70'}`}
             ><Code2 className="h-3.5 w-3.5" /> Código</button>
+            {builderMeta && (
+              <button
+                onClick={() => setTab('data')}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${tab === 'data' ? 'bg-white text-black' : 'text-white/70'}`}
+              ><Database className="h-3.5 w-3.5" /> Modelo de dados</button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -551,7 +569,65 @@ function Inner({ user }: { user: SessionUser }) {
         </header>
 
         <div className="flex-1 bg-black/40 p-4">
-          {!currentHtml ? (
+          {tab === 'data' ? (
+            builderMeta ? (
+              <div className="flex h-full flex-col gap-3 overflow-auto">
+                <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
+                  <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Template</div>
+                  <div className="text-sm font-semibold text-white">{builderMeta.templateId || '—'}</div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
+                  <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Blocos ({builderMeta.blocks.length})</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {builderMeta.blocks.length === 0 ? (
+                      <span className="text-sm text-white/40">Nenhum bloco</span>
+                    ) : builderMeta.blocks.map((b) => (
+                      <span key={b} className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white/80">{b}</span>
+                    ))}
+                  </div>
+                </div>
+                <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
+                  <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Tabelas ({builderMeta.schemaTables.length})</div>
+                  {builderMeta.schemaTables.length === 0 ? (
+                    <div className="text-sm text-white/40">Nenhuma tabela detectada</div>
+                  ) : (
+                    <div className="grid gap-2 md:grid-cols-2">
+                      {builderMeta.schemaTables.map((t) => (
+                        <div key={t.name} className="rounded-lg border border-white/5 bg-black/30 p-3">
+                          <div className="mb-1 text-xs font-semibold text-white">{t.label} <span className="text-white/40">({t.name})</span></div>
+                          <ul className="space-y-0.5 text-[11px] text-white/60">
+                            {(t.columns || []).map((c) => (
+                              <li key={c.name}><span className="text-white/80">{c.name}</span> <span className="text-white/40">{c.type}</span></li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                {builderMeta.schemaSql && (
+                  <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
+                    <div className="mb-2 flex items-center justify-between">
+                      <div className="text-xs uppercase tracking-wide text-white/50">SQL gerado</div>
+                      <button
+                        onClick={() => { navigator.clipboard.writeText(builderMeta.schemaSql).catch(() => {}); }}
+                        className="flex items-center gap-1.5 rounded-full border border-white/10 px-2.5 py-1 text-[11px] text-white/70 hover:bg-white/5"
+                      ><Copy className="h-3 w-3" /> Copiar</button>
+                    </div>
+                    <pre className="overflow-auto rounded-lg bg-black/40 p-3 text-[11px] leading-relaxed text-white/80"><code>{builderMeta.schemaSql}</code></pre>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="flex h-full items-center justify-center text-center text-white/40">
+                <div>
+                  <Database className="mx-auto mb-2 h-8 w-8" />
+                  <p>Sem modelo de dados.</p>
+                  <p className="text-xs">Crie o projeto pelo assistente guiado para gerar o schema.</p>
+                </div>
+              </div>
+            )
+          ) : !currentHtml ? (
             <div className="flex h-full items-center justify-center">
               <div className="text-center text-white/40">
                 <Sparkles className="mx-auto mb-2 h-8 w-8" />
