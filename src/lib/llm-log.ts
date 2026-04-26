@@ -36,3 +36,31 @@ export async function logLlmCall(entry: LlmLogEntry): Promise<void> {
     console.error('[llm-log] persist failed:', err);
   }
 }
+
+export type LlmLogRow = {
+  id: number;
+  created_at: string;
+  model: string | null;
+  prompt_chars: number;
+  response_chars: number;
+  tokens: number | null;
+  latency_ms: number;
+  status: string;
+  flags: string[] | null;
+  error: string | null;
+};
+
+export async function listProjectLlmCalls(
+  userId: number,
+  projectId: number,
+  limit = 20,
+): Promise<LlmLogRow[]> {
+  return query<LlmLogRow>(
+    `SELECT id, created_at, model, prompt_chars, response_chars, tokens, latency_ms, status, flags, error
+       FROM llm_logs
+      WHERE project_id = $1 AND user_id = $2
+      ORDER BY created_at DESC
+      LIMIT $3`,
+    [projectId, userId, Math.min(Math.max(limit, 1), 100)],
+  );
+}

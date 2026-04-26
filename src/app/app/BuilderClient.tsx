@@ -69,6 +69,18 @@ function Inner({ user }: { user: SessionUser }) {
   const [draftBlocks, setDraftBlocks] = useState<string[]>([]);
   const [rebuilding, setRebuilding] = useState(false);
   const [registry, setRegistry] = useState<{ templates: Array<{ id: string; name: string; short: string; defaultBlocks: string[] }>; blocks: Array<{ id: string; name: string; description: string }> } | null>(null);
+  const [activity, setActivity] = useState<Array<{ id: number; created_at: string; model: string | null; prompt_chars: number; response_chars: number; tokens: number | null; latency_ms: number; status: string; error: string | null }> | null>(null);
+  const [activityLoading, setActivityLoading] = useState(false);
+
+  useEffect(() => {
+    if (tab !== 'data' || !projectId) return;
+    setActivityLoading(true);
+    fetch(`/api/projects/${projectId}/activity`)
+      .then((r) => r.json())
+      .then((j) => setActivity(Array.isArray(j?.calls) ? j.calls : []))
+      .catch(() => setActivity([]))
+      .finally(() => setActivityLoading(false));
+  }, [tab, projectId, currentHtml]);
   // Single-model: o backend ignora qualquer model enviado pelo cliente e usa
   // sempre o modelo configurado em OLLAMA_MODEL. Buscamos o id canônico via
   // /api/models para exibir o label correto na UI.
@@ -745,6 +757,28 @@ function Inner({ user }: { user: SessionUser }) {
                     <pre className="overflow-auto rounded-lg bg-black/40 p-3 text-[11px] leading-relaxed text-white/80"><code>{builderMeta.schemaSql}</code></pre>
                   </div>
                 )}
+                <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
+                  <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Atividade recente</div>
+                  {activityLoading ? (
+                    <div className="text-xs text-white/40">Carregando…</div>
+                  ) : !activity || activity.length === 0 ? (
+                    <div className="text-xs text-white/40">Nenhuma atividade registrada.</div>
+                  ) : (
+                    <ul className="divide-y divide-white/5 text-[11px]">
+                      {activity.map((a) => (
+                        <li key={a.id} className="flex items-center gap-3 py-1.5">
+                          <span className={`inline-block h-1.5 w-1.5 rounded-full ${a.status === 'ok' ? 'bg-emerald-400' : 'bg-red-400'}`} />
+                          <span className="w-32 shrink-0 text-white/50">{new Date(a.created_at).toLocaleString('pt-BR')}</span>
+                          <span className="flex-1 truncate text-white/70">
+                            {a.error ? <span className="text-red-400">{a.error}</span> : `${a.response_chars} chars`}
+                            {a.tokens != null && <span className="ml-2 text-white/40">{a.tokens} tok</span>}
+                          </span>
+                          <span className="shrink-0 text-white/40">{a.latency_ms}ms</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             ) : (
               <div className="flex h-full items-center justify-center text-center text-white/40">
