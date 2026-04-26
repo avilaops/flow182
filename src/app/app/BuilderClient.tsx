@@ -62,6 +62,12 @@ function Inner({ user }: { user: SessionUser }) {
   const [tab, setTab] = useState<'preview' | 'code' | 'data'>('preview');
   const [copied, setCopied] = useState(false);
   const [builderMeta, setBuilderMeta] = useState<{ templateId: string | null; blocks: string[]; schemaSql: string; schemaTables: Array<{ name: string; label: string; columns: Array<{ name: string; type: string }> }> } | null>(null);
+  const [editingMeta, setEditingMeta] = useState(false);
+  const [savingMeta, setSavingMeta] = useState(false);
+  const [metaError, setMetaError] = useState<string | null>(null);
+  const [draftTemplate, setDraftTemplate] = useState<string>('');
+  const [draftBlocks, setDraftBlocks] = useState<string[]>([]);
+  const [registry, setRegistry] = useState<{ templates: Array<{ id: string; name: string; short: string; defaultBlocks: string[] }>; blocks: Array<{ id: string; name: string; description: string }> } | null>(null);
   // Single-model: o backend ignora qualquer model enviado pelo cliente e usa
   // sempre o modelo configurado em OLLAMA_MODEL. Buscamos o id canônico via
   // /api/models para exibir o label correto na UI.
@@ -572,6 +578,106 @@ function Inner({ user }: { user: SessionUser }) {
           {tab === 'data' ? (
             builderMeta ? (
               <div className="flex h-full flex-col gap-3 overflow-auto">
+                {editingMeta ? (
+                  <div className="rounded-xl border border-cf-orange/40 bg-flow-panel p-4">
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="text-xs uppercase tracking-wide text-cf-orange">Editar template e blocos</div>
+                      <button
+                        onClick={() => { setEditingMeta(false); setMetaError(null); }}
+                        className="text-xs text-white/50 hover:text-white"
+                      >Cancelar</button>
+                    </div>
+                    <div className="mb-3">
+                      <div className="mb-1.5 text-[11px] uppercase tracking-wide text-white/50">Template</div>
+                      <div className="grid gap-1.5 sm:grid-cols-3">
+                        {(registry?.templates || []).map((t) => (
+                          <button
+                            key={t.id}
+                            onClick={() => setDraftTemplate(t.id)}
+                            className={`rounded-lg border px-3 py-2 text-left text-xs transition ${draftTemplate === t.id ? 'border-cf-orange bg-cf-orange/10 text-white' : 'border-white/10 bg-black/30 text-white/70 hover:border-white/20'}`}
+                          >
+                            <div className="font-semibold">{t.name}</div>
+                            <div className="text-[10px] text-white/50">{t.short}</div>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="mb-3">
+                      <div className="mb-1.5 text-[11px] uppercase tracking-wide text-white/50">Blocos ({draftBlocks.length}/20)</div>
+                      <div className="grid gap-1 sm:grid-cols-2">
+                        {(registry?.blocks || []).map((b) => {
+                          const checked = draftBlocks.includes(b.id);
+                          return (
+                            <label key={b.id} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-2.5 py-1.5 text-xs transition ${checked ? 'border-cf-orange/60 bg-cf-orange/5 text-white' : 'border-white/10 bg-black/30 text-white/70'}`}>
+                              <input
+                                type="checkbox"
+                                checked={checked}
+                                onChange={(e) => {
+                                  setDraftBlocks((cur) => {
+                                    if (e.target.checked) return cur.includes(b.id) ? cur : [...cur, b.id];
+                                    return cur.filter((x) => x !== b.id);
+                                  });
+                                }}
+                                className="mt-0.5 accent-cf-orange"
+                              />
+                              <span>
+                                <span className="font-semibold">{b.name}</span>
+                                <span className="ml-1 text-white/40">{b.description}</span>
+                              </span>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    {metaError && <div className="mb-2 text-xs text-red-400">{metaError}</div>}
+                    <button
+                      disabled={savingMeta || !projectId}
+                      onClick={async () => {
+                        if (!projectId) return;
+                        setSavingMeta(true); setMetaError(null);
+                        try {
+                          const res = await fetch(`/api/projects/${projectId}`, {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ template_id: draftTemplate || null, blocks: draftBlocks }),
+                          });
+                          const j = await res.json().catch(() => ({}));
+                          if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`);
+                          const p = j.project || {};
+                          setBuilderMeta((cur) => cur ? {
+                            ...cur,
+                            templateId: typeof p.template_id === 'string' ? p.template_id : null,
+                            blocks: Array.isArray(p.blocks_json) ? p.blocks_json : [],
+                          } : cur);
+                          setEditingMeta(false);
+                        } catch (err: any) {
+                          setMetaError(err?.message || 'Erro ao salvar');
+                        } finally {
+                          setSavingMeta(false);
+                        }
+                      }}
+                      className="rounded-full bg-cf-orange px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50"
+                    >{savingMeta ? 'Salvando…' : 'Salvar alterações'}</button>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-end">
+                    <button
+                      onClick={() => {
+                        setDraftTemplate(builderMeta.templateId || '');
+                        setDraftBlocks([...builderMeta.blocks]);
+                        setEditingMeta(true);
+                        setMetaError(null);
+                        if (!registry) {
+                          fetch('/api/onboarding/schema')
+                            .then((r) => r.json())
+                            .then((j) => setRegistry({ templates: j?.templates || [], blocks: j?.blocks || [] }))
+                            .catch(() => {});
+                        }
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
+                    ><Pencil className="h-3 w-3" /> Editar template / blocos</button>
+                  </div>
+                )}
                 <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
                   <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Template</div>
                   <div className="text-sm font-semibold text-white">{builderMeta.templateId || '—'}</div>
