@@ -229,7 +229,7 @@ function Inner({ user }: { user: SessionUser }) {
   };
 
   const removeProject = async (id: number) => {
-    if (!confirm('Excluir este projeto?')) return;
+    if (!confirm('Excluir este app?')) return;
     await fetch(`/api/projects/${id}`, { method: 'DELETE' });
     if (projectId === id) newProject();
     refreshProjects();
@@ -323,12 +323,12 @@ function Inner({ user }: { user: SessionUser }) {
             ><LayoutGrid className="h-3.5 w-3.5" /></Link>
             <button
               onClick={() => setProjectsOpen((o) => !o)}
-              title="Meus projetos"
+              title="Meus apps"
               className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 hover:bg-white/10"
             ><FolderOpen className="h-3.5 w-3.5" /> {projects.length}</button>
             <button
               onClick={newProject}
-              title="Novo projeto"
+              title="Novo app"
               className="rounded-full bg-white/5 p-1.5 hover:bg-white/10"
             ><Plus className="h-3.5 w-3.5" /></button>
             <select
@@ -355,7 +355,7 @@ function Inner({ user }: { user: SessionUser }) {
           <div className="flex items-center justify-between gap-2 border-b border-white/5 px-4 py-2 text-xs text-white/70">
             {renaming ? (
               <input
-                aria-label="Nome do projeto"
+                aria-label="Nome do app"
                 autoFocus
                 value={renameValue}
                 onChange={(e) => setRenameValue(e.target.value)}
@@ -372,7 +372,7 @@ function Inner({ user }: { user: SessionUser }) {
                 className="flex flex-1 items-center gap-1.5 truncate text-left hover:text-white"
                 title="Renomear"
               >
-                <span className="truncate font-medium">{projectName || 'Projeto'}</span>
+                <span className="truncate font-medium">{projectName || 'App'}</span>
                 <Pencil className="h-3 w-3 opacity-60" />
               </button>
             )}
@@ -405,7 +405,7 @@ function Inner({ user }: { user: SessionUser }) {
         {projectsOpen && (
           <div className="max-h-72 overflow-y-auto border-b border-white/5 bg-black/20 p-2">
             {projects.length === 0 ? (
-              <p className="px-3 py-4 text-center text-xs text-white/40">Nenhum projeto ainda.</p>
+              <p className="px-3 py-4 text-center text-xs text-white/40">Nenhum app ainda.</p>
             ) : projects.map((p) => (
               <div
                 key={p.id}
@@ -569,7 +569,7 @@ function Inner({ user }: { user: SessionUser }) {
               title="Preview"
               srcDoc={currentHtml}
               className="h-full w-full rounded-xl border border-white/10 bg-white"
-              sandbox="allow-scripts allow-forms allow-same-origin"
+              sandbox="allow-scripts allow-forms"
             />
           ) : (
             <pre className="h-full overflow-auto rounded-xl border border-white/10 bg-flow-panel p-4 text-xs text-white/80"><code>{currentHtml}</code></pre>

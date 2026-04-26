@@ -42,7 +42,7 @@ export default function DashboardClient({
   }, [projects, search]);
 
   const remove = async (id: number) => {
-    if (!confirm('Excluir este projeto? Esta ação não pode ser desfeita.')) return;
+    if (!confirm('Excluir este app? Esta ação não pode ser desfeita.')) return;
     const r = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
     if (r.ok) setProjects((ps) => ps.filter((p) => p.id !== id));
   };
@@ -106,14 +106,14 @@ export default function DashboardClient({
             <p className="mt-1 text-sm text-white/60">
               {projects.length === 0
                 ? 'Comece criando seu primeiro app.'
-                : `Você tem ${projects.length} projeto${projects.length === 1 ? '' : 's'}.`}
+                : `Você tem ${projects.length} app${projects.length === 1 ? '' : 's'}.`}
             </p>
           </div>
           <Link
             href="/app"
             className="btn-primary inline-flex items-center gap-2 self-start md:self-auto"
           >
-            <Plus className="h-4 w-4" /> Novo projeto
+            <Plus className="h-4 w-4" /> Novo app
           </Link>
         </div>
 
@@ -122,10 +122,10 @@ export default function DashboardClient({
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
               <input
-                aria-label="Buscar projetos"
+                aria-label="Buscar apps"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar projetos..."
+                placeholder="Buscar apps..."
                 className="w-full rounded-2xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-white/40 focus:border-white/20"
               />
             </div>
@@ -136,7 +136,7 @@ export default function DashboardClient({
           <EmptyState />
         ) : filtered.length === 0 ? (
           <div className="card mx-auto max-w-md rounded-2xl px-6 py-10 text-center text-sm text-white/60">
-            Nenhum projeto encontrado para “{search}”.
+            Nenhum app encontrado para “{search}”.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">

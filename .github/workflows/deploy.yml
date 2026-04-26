@@ -49,7 +49,14 @@ jobs:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          GITHUB_CLIENT_ID: ${{ secrets.GH_OAUTH_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.GH_OAUTH_CLIENT_SECRET }}
+          GITHUB_WEBHOOK_SECRET: ${{ secrets.GH_WEBHOOK_SECRET }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
         run: |
+          # Build a managed .env containing ONLY keys this workflow controls.
+          # The deploy step merges this into /opt/flow182/shared/.env so any
+          # extra keys set manually on the server are preserved.
           cat > flow182.env <<'EOF'
           NODE_ENV=production
           PORT=3182
@@ -57,10 +64,14 @@ jobs:
           NEXT_PUBLIC_APP_URL=https://flow182.avilaops.com
           GROQ_MODEL=llama-3.3-70b-versatile
           EOF
-          # append secrets safely (no shell interpolation)
-          printf 'DATABASE_URL=%s\n' "$DATABASE_URL" >> flow182.env
-          printf 'GROQ_API_KEY=%s\n' "$GROQ_API_KEY" >> flow182.env
-          printf 'JWT_SECRET=%s\n' "$JWT_SECRET" >> flow182.env
+          append() { [ -n "$2" ] && printf '%s=%s\n' "$1" "$2" >> flow182.env || true; }
+          append DATABASE_URL           "$DATABASE_URL"
+          append GROQ_API_KEY           "$GROQ_API_KEY"
+          append JWT_SECRET             "$JWT_SECRET"
+          append GITHUB_CLIENT_ID       "$GITHUB_CLIENT_ID"
+          append GITHUB_CLIENT_SECRET   "$GITHUB_CLIENT_SECRET"
+          append GITHUB_WEBHOOK_SECRET  "$GITHUB_WEBHOOK_SECRET"
+          append ENCRYPTION_KEY         "$ENCRYPTION_KEY"
 
       - name: Upload release & env
         run: |
@@ -78,7 +89,21 @@ jobs:
           ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} \
             "REL='$REL' PG_SUPERPASSWORD='$PG_SUPERPASSWORD' bash -s" <<'REMOTE'
           set -e
-          mv -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env
+          # Merge workflow-managed keys into the existing shared/.env so that
+          # any keys present only on the server (e.g. set manually) are kept.
+          if [ -f /opt/flow182/shared/.env ]; then
+            cp /opt/flow182/shared/.env /opt/flow182/shared/.env.bak
+            awk -F= 'NR==FNR{ if ($0 ~ /^[A-Z]/) { split($0,p,"="); a[p[1]]=$0 } ; next }
+                     /^[A-Z][A-Z0-9_]*=/{ split($0,p,"="); if (p[1] in a) { print a[p[1]]; delete a[p[1]]; next } }
+                     { print }
+                     END{ for (k in a) print a[k] }' \
+                     /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak \
+                     > /opt/flow182/shared/.env.merged
+            mv -f /opt/flow182/shared/.env.merged /opt/flow182/shared/.env
+            rm -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak
+          else
+            mv -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env
+          fi
           chmod 600 /opt/flow182/shared/.env
 
           cd "/opt/flow182/releases/$REL"

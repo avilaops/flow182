@@ -23,6 +23,7 @@ export async function GET() {
     ];
     return NextResponse.json({ object: 'list', data });
   } catch (e: any) {
-    return NextResponse.json({ error: e?.message || 'failed to fetch models' }, { status: 500 });
+    console.error('[api/models]', e);
+    return NextResponse.json({ error: 'failed to fetch models' }, { status: 500 });
   }
 }

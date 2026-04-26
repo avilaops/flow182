@@ -4,9 +4,17 @@ import { cookies } from 'next/headers';
 import bcrypt from 'bcryptjs';
 import { queryOne } from './db';
 
-const SECRET = new TextEncoder().encode(
-  process.env.JWT_SECRET || 'flow182-dev-secret-change-me'
-);
+function resolveSecret(): string {
+  const fromEnv = process.env.JWT_SECRET;
+  if (fromEnv && fromEnv.length >= 16) return fromEnv;
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('JWT_SECRET is required in production (min 16 chars).');
+  }
+  // dev fallback only
+  return 'flow182-dev-secret-change-me';
+}
+
+const SECRET = new TextEncoder().encode(resolveSecret());
 const COOKIE = process.env.SESSION_COOKIE || 'flow182_session';
 
 export type SessionUser = {
@@ -15,6 +23,7 @@ export type SessionUser = {
   name: string | null;
   plan: string;
   credits: number;
+  avatar_url: string | null;
 };
 
 export async function hashPassword(pw: string) {
@@ -52,7 +61,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const uid = Number(payload.uid);
     if (!uid) return null;
     return queryOne<SessionUser>(
-      'SELECT id, email, name, plan, credits FROM users WHERE id=$1',
+      'SELECT id, email, name, plan, credits, avatar_url FROM users WHERE id=$1',
       [uid]
     );
   } catch {

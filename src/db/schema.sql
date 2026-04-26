@@ -80,3 +80,86 @@ CREATE TABLE IF NOT EXISTS leads (
 CREATE INDEX IF NOT EXISTS idx_projects_user ON projects(user_id);
 CREATE INDEX IF NOT EXISTS idx_files_project ON project_files(project_id);
 CREATE INDEX IF NOT EXISTS idx_messages_project ON chat_messages(project_id);
+
+CREATE TABLE IF NOT EXISTS password_reset_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  expires_at TIMESTAMPTZ NOT NULL,
+  used_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_prt_user ON password_reset_tokens(user_id);
+CREATE INDEX IF NOT EXISTS idx_prt_expires ON password_reset_tokens(expires_at);
+
+-- LLM audit log (one row per request to /api/build, /api/chat, etc.)
+CREATE TABLE IF NOT EXISTS llm_logs (
+  id BIGSERIAL PRIMARY KEY,
+  user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  model TEXT,
+  prompt_chars INTEGER,
+  response_chars INTEGER,
+  tokens INTEGER,
+  latency_ms INTEGER,
+  status TEXT,                           -- 'ok' | 'rejected' | 'rate_limited' | 'error'
+  flags TEXT[] DEFAULT '{}',             -- 'prompt_injection', 'oversize', 'secret_in_input', etc.
+  error TEXT,
+  created_at TIMESTAMPTZ DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_llm_logs_user_created ON llm_logs(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_llm_logs_status ON llm_logs(status);
+
+-- Sliding window rate-limit (key = scope:identifier, e.g. "build:user:42")
+CREATE TABLE IF NOT EXISTS rate_limits (
+  key TEXT NOT NULL,
+  ts  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_rate_limits_key_ts ON rate_limits(key, ts DESC);
+
+CREATE TABLE IF NOT EXISTS contact_messages (
+  id          BIGSERIAL PRIMARY KEY,
+  user_id     INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  name        TEXT NOT NULL,
+  email       TEXT NOT NULL,
+  company     TEXT,
+  subject     TEXT NOT NULL,
+  message     TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'new',
+  ip          TEXT,
+  user_agent  TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_contact_status_created ON contact_messages(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_email ON contact_messages(email);
+
+-- Integrations (encrypted OAuth tokens for external services)
+CREATE TABLE IF NOT EXISTS integrations (
+  id SERIAL PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  external_id TEXT,
+  external_login TEXT,
+  access_token_enc TEXT NOT NULL,
+  refresh_token_enc TEXT,
+  scopes TEXT,
+  metadata JSONB DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (user_id, provider)
+);
+CREATE INDEX IF NOT EXISTS idx_integrations_user ON integrations(user_id);
+CREATE INDEX IF NOT EXISTS idx_integrations_provider ON integrations(provider);
+
+CREATE TABLE IF NOT EXISTS integration_events (
+  id SERIAL PRIMARY KEY,
+  integration_id INTEGER REFERENCES integrations(id) ON DELETE CASCADE,
+  provider TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  external_event_id TEXT,
+  repo TEXT,
+  payload JSONB,
+  received_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_integration_events_integration ON integration_events(integration_id);
+CREATE INDEX IF NOT EXISTS idx_integration_events_received ON integration_events(received_at DESC);

@@ -7,6 +7,7 @@ import {
   listMessages,
   getLatestHtml,
 } from '@/lib/projects';
+import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,6 +34,13 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  const rl = await rateLimit(`project:write:${user.id}`, 60, 60);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.` },
+      { status: 429, headers: rateLimitHeaders(rl) }
+    );
+  }
   const id = parseId(params.id);
   if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
   const body = await req.json().catch(() => ({}));
@@ -48,6 +56,13 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
   if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  const rl = await rateLimit(`project:write:${user.id}`, 60, 60);
+  if (!rl.ok) {
+    return NextResponse.json(
+      { error: `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.` },
+      { status: 429, headers: rateLimitHeaders(rl) }
+    );
+  }
   const id = parseId(params.id);
   if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
   const ok = await deleteProject(user.id, id);

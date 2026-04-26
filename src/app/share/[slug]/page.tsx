@@ -34,7 +34,7 @@ export default async function SharePage({ params }: { params: { slug: string } }
         title={data.project.name}
         srcDoc={data.html}
         className="flex-1 w-full bg-white"
-        sandbox="allow-scripts allow-forms allow-same-origin"
+        sandbox="allow-scripts allow-forms"
       />
 
       <a
