@@ -19,6 +19,24 @@ function extractHtml(text: string): string {
   return m?.[1]?.trim() || '';
 }
 
+// Compacta o histórico para não estourar TPM:
+// - mantém só as últimas N mensagens
+// - remove blocos ```html ... ``` das respostas anteriores (ficam no preview)
+// - corta conteúdos muito longos
+function compactHistory(messages: any[], maxMessages = 6, maxChars = 2000) {
+  const recent = messages.slice(-maxMessages);
+  return recent.map((m: any) => {
+    let content = String(m?.content ?? '');
+    if (m?.role === 'assistant') {
+      content = content.replace(/```html\n[\s\S]*?```/g, '[código HTML gerado anteriormente]');
+    }
+    if (content.length > maxChars) {
+      content = content.slice(0, maxChars) + '\n…[truncado]';
+    }
+    return { role: m.role, content };
+  });
+}
+
 function deriveProjectName(prompt: string): string {
   const cleaned = prompt.trim().replace(/\s+/g, ' ').slice(0, 60);
   if (!cleaned) return 'Novo App';
@@ -57,30 +75,53 @@ export async function POST(req: NextRequest) {
 
     let reply: string;
     let tokens: number | null = null;
-    if (isOllamaModel(requestedModel)) {
+    let usedModel = requestedModel;
+    const compact = compactHistory(messages);
+    const baseMessages = [
+      { role: 'system' as const, content: SYSTEM_PROMPT_BUILDER },
+      ...compact,
+    ];
+
+    const callOllama = async (m: string) => {
       const out = await ollamaChatCompletion({
-        model: requestedModel,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT_BUILDER },
-          ...messages.map((m: any) => ({ role: m.role, content: m.content })),
-        ],
+        model: m,
+        messages: baseMessages,
         temperature: 0.6,
-        max_tokens: 8000,
+        max_tokens: 6000,
       });
+      return { content: out.content, tokens: out.total_tokens };
+    };
+
+    if (isOllamaModel(requestedModel)) {
+      const out = await callOllama(requestedModel);
       reply = out.content;
-      tokens = out.total_tokens;
+      tokens = out.tokens;
     } else {
-      const completion = await groq.chat.completions.create({
-        model: requestedModel,
-        messages: [
-          { role: 'system', content: SYSTEM_PROMPT_BUILDER },
-          ...messages.map((m: any) => ({ role: m.role, content: m.content })),
-        ],
-        temperature: 0.6,
-        max_tokens: 16000,
-      });
-      reply = completion.choices[0]?.message?.content || '';
-      tokens = (completion as any)?.usage?.total_tokens ?? null;
+      try {
+        const completion = await groq.chat.completions.create({
+          model: requestedModel,
+          messages: baseMessages,
+          temperature: 0.6,
+          max_tokens: 6000,
+        });
+        reply = completion.choices[0]?.message?.content || '';
+        tokens = (completion as any)?.usage?.total_tokens ?? null;
+      } catch (err: any) {
+        const status = err?.status ?? err?.response?.status;
+        const msg = String(err?.message || '');
+        const isRateLimit =
+          status === 413 || status === 429 || /Request too large|rate.?limit|TPM/i.test(msg);
+        if (!isRateLimit) throw err;
+        // Fallback automático: roda no Gemma local (sem limites de TPM)
+        const fallbackModel = 'ollama:gemma2:2b';
+        const out = await callOllama(fallbackModel);
+        reply =
+          `> ⚠️ Limite de tokens do Groq atingido para \`${requestedModel}\`. ` +
+          `Resposta gerada pelo modelo local **Gemma 2 2B** (Ollama).\n\n` +
+          out.content;
+        tokens = out.tokens;
+        usedModel = fallbackModel;
+      }
     }
     const html = extractHtml(reply);
 
@@ -98,7 +139,7 @@ export async function POST(req: NextRequest) {
 
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
-    return NextResponse.json({ reply, project_id: projectId, html });
+    return NextResponse.json({ reply, project_id: projectId, html, model: usedModel });
   } catch (e: any) {
     return NextResponse.json({ error: e.message }, { status: 500 });
   }
