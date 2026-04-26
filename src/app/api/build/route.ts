@@ -19,22 +19,30 @@ function extractHtml(text: string): string {
   return m?.[1]?.trim() || '';
 }
 
-// Compacta o histórico para não estourar TPM:
-// - mantém só as últimas N mensagens
-// - remove blocos ```html ... ``` das respostas anteriores (ficam no preview)
-// - corta conteúdos muito longos
-function compactHistory(messages: any[], maxMessages = 6, maxChars = 2000) {
-  const recent = messages.slice(-maxMessages);
-  return recent.map((m: any) => {
-    let content = String(m?.content ?? '');
-    if (m?.role === 'assistant') {
-      content = content.replace(/```html\n[\s\S]*?```/g, '[código HTML gerado anteriormente]');
+// Compacta o histórico de forma ultra-agressiva para caber no TPM mais baixo (6000):
+// - apenas a mensagem atual do usuário (max 1500 chars)
+// - opcionalmente 1 turno anterior, com HTML/erros removidos (max 600 chars)
+function compactHistory(messages: any[]) {
+  const roles = messages.map((m: any) => m?.role);
+  const lastUserIdx = roles.lastIndexOf('user');
+  if (lastUserIdx < 0) return [];
+  const out: { role: 'user' | 'assistant'; content: string }[] = [];
+  if (lastUserIdx >= 2) {
+    const prevUser = messages[lastUserIdx - 2];
+    const prevAssistant = messages[lastUserIdx - 1];
+    if (prevUser?.role === 'user') {
+      out.push({ role: 'user', content: String(prevUser.content || '').slice(0, 400) });
     }
-    if (content.length > maxChars) {
-      content = content.slice(0, maxChars) + '\n…[truncado]';
+    if (prevAssistant?.role === 'assistant') {
+      let c = String(prevAssistant.content || '');
+      c = c.replace(/```html\n[\s\S]*?```/g, '[HTML gerado anteriormente]');
+      c = c.replace(/❌\s*\d+\s*\{[\s\S]*?\}/g, '[erro anterior]');
+      out.push({ role: 'assistant', content: c.slice(0, 600) });
     }
-    return { role: m.role, content };
-  });
+  }
+  const lastUser = messages[lastUserIdx];
+  out.push({ role: 'user', content: String(lastUser.content || '').slice(0, 1500) });
+  return out;
 }
 
 function deriveProjectName(prompt: string): string {
@@ -87,7 +95,7 @@ export async function POST(req: NextRequest) {
         model: m,
         messages: baseMessages,
         temperature: 0.6,
-        max_tokens: 6000,
+        max_tokens: 4000,
       });
       return { content: out.content, tokens: out.total_tokens };
     };
@@ -102,7 +110,7 @@ export async function POST(req: NextRequest) {
           model: requestedModel,
           messages: baseMessages,
           temperature: 0.6,
-          max_tokens: 6000,
+          max_tokens: 4000,
         });
         reply = completion.choices[0]?.message?.content || '';
         tokens = (completion as any)?.usage?.total_tokens ?? null;
@@ -110,7 +118,8 @@ export async function POST(req: NextRequest) {
         const status = err?.status ?? err?.response?.status;
         const msg = String(err?.message || '');
         const isRateLimit =
-          status === 413 || status === 429 || /Request too large|rate.?limit|TPM/i.test(msg);
+          status === 413 || status === 429 || status === 400 ||
+          /Request too large|rate.?limit|TPM|max_tokens|context_window|terms acceptance/i.test(msg);
         if (!isRateLimit) throw err;
         // Fallback automático: roda no Gemma local (sem limites de TPM)
         const fallbackModel = 'ollama:gemma2:2b';

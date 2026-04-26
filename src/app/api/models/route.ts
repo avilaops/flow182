@@ -11,8 +11,14 @@ export async function GET() {
       groq.models.list().catch(() => ({ data: [] as any[] })),
       listOllamaModels(),
     ]);
+    const groqList = ((groqRes as any)?.data || []).filter((m: any) => {
+      const id = String(m?.id || '');
+      // Remove modelos de áudio, embeddings, guard e modelos com termos pendentes
+      if (/whisper|tts|playai|guard|orpheus|embed|moderation/i.test(id)) return false;
+      return true;
+    });
     const data = [
-      ...((groqRes as any)?.data || []),
+      ...groqList,
       ...ollamaModels,
     ];
     return NextResponse.json({ object: 'list', data });
