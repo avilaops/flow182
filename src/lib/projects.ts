@@ -80,7 +80,13 @@ export async function getProject(
 export async function updateProject(
   userId: number,
   projectId: number,
-  patch: { name?: string; description?: string; is_public?: boolean }
+  patch: {
+    name?: string;
+    description?: string;
+    is_public?: boolean;
+    template_id?: string | null;
+    blocks?: string[] | null;
+  }
 ): Promise<Project | null> {
   const sets: string[] = [];
   const vals: any[] = [];
@@ -88,13 +94,22 @@ export async function updateProject(
   if (typeof patch.name === 'string') { sets.push(`name = $${i++}`); vals.push(patch.name); }
   if (typeof patch.description === 'string') { sets.push(`description = $${i++}`); vals.push(patch.description); }
   if (typeof patch.is_public === 'boolean') { sets.push(`is_public = $${i++}`); vals.push(patch.is_public); }
+  if (patch.template_id !== undefined) {
+    sets.push(`template_id = $${i++}`);
+    vals.push(patch.template_id);
+  }
+  if (patch.blocks !== undefined) {
+    sets.push(`blocks_json = $${i++}::jsonb`);
+    vals.push(patch.blocks === null ? null : JSON.stringify(patch.blocks));
+  }
   if (!sets.length) return getProject(userId, projectId);
   sets.push(`updated_at = NOW()`);
   vals.push(projectId, userId);
   return queryOne<Project>(
     `UPDATE projects SET ${sets.join(', ')}
        WHERE id = $${i++} AND user_id = $${i}
-       RETURNING id, user_id, slug, name, description, status, is_public, created_at, updated_at`,
+       RETURNING id, user_id, slug, name, description, status, is_public, created_at, updated_at,
+                 template_id, blocks_json, schema_json`,
     vals
   );
 }
