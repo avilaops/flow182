@@ -5,8 +5,15 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
+  LayoutGrid, Database,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
+
+const TEMPLATE_LABELS: Record<string, string> = {
+  saas: 'SaaS',
+  landing: 'Landing',
+  internal: 'Internal',
+};
 
 type Project = {
   id: number;
@@ -17,6 +24,9 @@ type Project = {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  template_id?: string | null;
+  blocks_json?: string[] | null;
+  schema_json?: { tables?: unknown[] } | null;
 };
 
 export default function DashboardClient({
@@ -192,6 +202,25 @@ export default function DashboardClient({
                   <h3 className="mb-1 line-clamp-1 font-semibold">{p.name}</h3>
                   {p.description && (
                     <p className="line-clamp-2 text-xs text-white/50">{p.description}</p>
+                  )}
+                  {(p.template_id || (p.blocks_json && p.blocks_json.length) || (p.schema_json?.tables && p.schema_json.tables.length)) && (
+                    <div className="mt-2 flex flex-wrap gap-1">
+                      {p.template_id && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-cf-orange/10 px-2 py-0.5 text-[10px] font-semibold text-cf-orange">
+                          {TEMPLATE_LABELS[p.template_id] || p.template_id}
+                        </span>
+                      )}
+                      {p.blocks_json && p.blocks_json.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
+                          <LayoutGrid className="h-2.5 w-2.5" /> {p.blocks_json.length} blocos
+                        </span>
+                      )}
+                      {p.schema_json?.tables && Array.isArray(p.schema_json.tables) && p.schema_json.tables.length > 0 && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
+                          <Database className="h-2.5 w-2.5" /> {p.schema_json.tables.length} tabelas
+                        </span>
+                      )}
+                    </div>
                   )}
                 </Link>
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-white/40">
