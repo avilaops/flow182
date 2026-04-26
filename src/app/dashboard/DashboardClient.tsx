@@ -39,17 +39,23 @@ export default function DashboardClient({
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [search, setSearch] = useState('');
+  const [templateFilter, setTemplateFilter] = useState<string>('all');
   const [copiedId, setCopiedId] = useState<number | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return projects;
-    return projects.filter(
-      (p) =>
+    return projects.filter((p) => {
+      if (templateFilter !== 'all') {
+        const tid = p.template_id || '';
+        if (templateFilter === 'none' ? tid !== '' : tid !== templateFilter) return false;
+      }
+      if (!q) return true;
+      return (
         p.name.toLowerCase().includes(q) ||
         (p.description?.toLowerCase().includes(q) ?? false)
-    );
-  }, [projects, search]);
+      );
+    });
+  }, [projects, search, templateFilter]);
 
   const remove = async (id: number) => {
     if (!confirm('Excluir este app? Esta ação não pode ser desfeita.')) return;
@@ -136,7 +142,7 @@ export default function DashboardClient({
         </div>
 
         {projects.length > 0 && (
-          <div className="mb-6 flex items-center gap-3">
+          <div className="mb-6 flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
               <input
@@ -146,6 +152,21 @@ export default function DashboardClient({
                 placeholder="Buscar apps..."
                 className="w-full rounded-2xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-white/40 focus:border-white/20"
               />
+            </div>
+            <div className="flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-white/5 p-1">
+              {[
+                { id: 'all', label: 'Todos' },
+                { id: 'saas', label: 'SaaS' },
+                { id: 'landing', label: 'Landing' },
+                { id: 'internal', label: 'Internal' },
+                { id: 'none', label: 'Sem template' },
+              ].map((opt) => (
+                <button
+                  key={opt.id}
+                  onClick={() => setTemplateFilter(opt.id)}
+                  className={`rounded-xl px-3 py-1.5 text-xs font-medium transition ${templateFilter === opt.id ? 'bg-cf-orange text-white' : 'text-white/60 hover:bg-white/10 hover:text-white'}`}
+                >{opt.label}</button>
+              ))}
             </div>
           </div>
         )}
