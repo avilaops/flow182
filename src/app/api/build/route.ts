@@ -129,7 +129,12 @@ export async function POST(req: NextRequest) {
     await appendMessage(projectId, 'user', lastUser.content);
 
     // ---- LLM call ------------------------------------------------------
-    const compact = compactHistory(guarded.messages);
+    const compact = compactHistory(
+      guarded.messages.filter((m) => m.role !== 'system') as Array<{
+        role: 'user' | 'assistant';
+        content: string;
+      }>
+    );
     const baseMessages = [
       { role: 'system' as const, content: SYSTEM_PROMPT_BUILDER },
       ...compact,
