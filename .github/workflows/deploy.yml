@@ -22,6 +22,14 @@ jobs:
           npm run build
         env:
           NEXT_TELEMETRY_DISABLED: 1
+          # Build-time env so server route modules that touch JWT/DB don't throw
+          # during Next.js page-data collection. Real runtime values are set on
+          # the server via /opt/flow182/shared/.env.
+          NODE_ENV: production
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          ENCRYPTION_KEY: ${{ secrets.ENCRYPTION_KEY }}
 
       - name: Package release
         run: |
