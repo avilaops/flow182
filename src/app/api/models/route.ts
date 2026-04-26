@@ -1,29 +1,43 @@
 import { NextResponse } from 'next/server';
-import { groq } from '@/lib/groq';
-import { listOllamaModels } from '@/lib/ollama';
+import { DEFAULT_MODEL_ID, OLLAMA_API_KEY, OLLAMA_BASE_URL, OLLAMA_MODEL } from '@/lib/ollama';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+/**
+ * Fonte da verdade de modelos disponíveis.
+ *
+ * Política: o sistema usa **exclusivamente** um único modelo Gemma servido
+ * via Ollama local. Multi-provider (Groq, HF, OpenAI etc.) está desativado
+ * no fluxo principal para reduzir variabilidade, garantir privacidade e
+ * facilitar testes/benchmark de LLM.
+ *
+ * Para reintroduzir multi-modelo no futuro, fazer via feature flag
+ * (ex: `MULTI_MODEL=1`) e expandir o array `data` aqui.
+ */
 export async function GET() {
+  let online = false;
   try {
-    const [groqRes, ollamaModels] = await Promise.all([
-      groq.models.list().catch(() => ({ data: [] as any[] })),
-      listOllamaModels(),
-    ]);
-    const groqList = ((groqRes as any)?.data || []).filter((m: any) => {
-      const id = String(m?.id || '');
-      // Remove modelos de áudio, embeddings, guard e modelos com termos pendentes
-      if (/whisper|tts|playai|guard|orpheus|embed|moderation/i.test(id)) return false;
-      return true;
+    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(2000),
+      headers: OLLAMA_API_KEY ? { Authorization: `Bearer ${OLLAMA_API_KEY}` } : {},
     });
-    const data = [
-      ...groqList,
-      ...ollamaModels,
-    ];
-    return NextResponse.json({ object: 'list', data });
-  } catch (e: any) {
-    console.error('[api/models]', e);
-    return NextResponse.json({ error: 'failed to fetch models' }, { status: 500 });
+    online = r.ok;
+  } catch {
+    online = false;
   }
+
+  const data = [
+    {
+      id: DEFAULT_MODEL_ID,
+      object: 'model' as const,
+      created: 0,
+      owned_by: 'ollama',
+      name: OLLAMA_MODEL,
+      online,
+    },
+  ];
+
+  return NextResponse.json({ object: 'list', data });
 }

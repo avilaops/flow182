@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { groq, DEFAULT_MODEL, SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { isOllamaModel, ollamaChatCompletion } from '@/lib/ollama';
+import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
+import { DEFAULT_MODEL_ID, OLLAMA_MODEL, ollamaChatCompletion } from '@/lib/ollama';
 import { getSessionUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import {
@@ -112,8 +112,11 @@ export async function POST(req: NextRequest) {
     promptChars = guarded.promptChars;
 
     const lastUser = [...guarded.messages].reverse().find(m => m.role === 'user')!;
-    const requestedModel = typeof model === 'string' && model.trim() ? model.trim() : DEFAULT_MODEL;
-    usedModel = requestedModel;
+    // Política single-model: ignoramos qualquer `model` enviado pelo cliente.
+    // Toda chamada de LLM passa pelo Ollama local com o modelo configurado
+    // em `OLLAMA_MODEL` (ver src/lib/ollama.ts e .env).
+    void model;
+    usedModel = DEFAULT_MODEL_ID;
 
     // ---- Project resolution -------------------------------------------
     if (typeof project_id === 'number' && Number.isFinite(project_id)) {
@@ -142,46 +145,33 @@ export async function POST(req: NextRequest) {
 
     let reply: string;
 
-    const callOllama = async (m: string) => {
+    try {
       const out = await ollamaChatCompletion({
-        model: m,
+        model: OLLAMA_MODEL,
         messages: baseMessages,
         temperature: 0.6,
         max_tokens: 4000,
       });
-      return { content: out.content, tokens: out.total_tokens };
-    };
-
-    if (isOllamaModel(requestedModel)) {
-      const out = await callOllama(requestedModel);
       reply = out.content;
-      tokens = out.tokens;
-    } else {
-      try {
-        const completion = await groq.chat.completions.create({
-          model: requestedModel,
-          messages: baseMessages,
-          temperature: 0.6,
-          max_tokens: 4000,
-        });
-        reply = completion.choices[0]?.message?.content || '';
-        tokens = (completion as any)?.usage?.total_tokens ?? null;
-      } catch (err: any) {
-        const status = err?.status ?? err?.response?.status;
-        const msg = String(err?.message || '');
-        const isRateLimit =
-          status === 413 || status === 429 || status === 400 ||
-          /Request too large|rate.?limit|TPM|max_tokens|context_window|terms acceptance/i.test(msg);
-        if (!isRateLimit) throw err;
-        const fallbackModel = 'ollama:gemma2:2b';
-        const out = await callOllama(fallbackModel);
-        reply =
-          `> ⚠️ Limite de tokens do Groq atingido para \`${requestedModel}\`. ` +
-          `Resposta gerada pelo modelo local **Gemma 2 2B** (Ollama).\n\n` +
-          out.content;
-        tokens = out.tokens;
-        usedModel = fallbackModel;
-      }
+      tokens = out.total_tokens;
+    } catch (err: any) {
+      console.error('[api/build] Ollama call failed:', err?.message || err);
+      await logLlmCall({
+        userId: user.id, projectId, model: usedModel,
+        promptChars, responseChars, tokens,
+        latencyMs: Date.now() - startedAt,
+        status: 'error', flags: Array.from(flags),
+        error: `ollama_unavailable: ${String(err?.message || err)}`,
+      });
+      return NextResponse.json(
+        {
+          error:
+            'O modelo local (Ollama) não está disponível no momento. ' +
+            'Verifique se o serviço Ollama está rodando e o modelo ' +
+            `\`${OLLAMA_MODEL}\` foi baixado (\`ollama pull ${OLLAMA_MODEL}\`).`,
+        },
+        { status: 503, headers: rateLimitHeaders(rl) }
+      );
     }
 
     // ---- Output guard --------------------------------------------------

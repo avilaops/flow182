@@ -13,11 +13,16 @@ import type { SessionUser } from '@/lib/auth';
 type Msg = { role: 'user' | 'assistant'; content: string; html?: string };
 
 function prettyModelLabel(id: string): string {
-  if (id.startsWith('ollama:gemma2:2b')) return 'Gemma 2 2B (local) ⭐';
-  if (id.startsWith('ollama:gemma3')) return 'Gemma 3 (local) ⭐';
-  if (id.startsWith('ollama:gemma')) return id.replace('ollama:', 'Gemma · ') + ' (local)';
-  if (id.startsWith('ollama:')) return id.replace('ollama:', '') + ' (local)';
-  return id;
+  if (!id.startsWith('ollama:')) return id;
+  const tag = id.slice('ollama:'.length);
+  // ex.: "gemma3:4b" -> "Gemma 3 · 4b (local)"
+  const m = tag.match(/^gemma(\d+)(?::(.+))?$/i);
+  if (m) {
+    const ver = m[1];
+    const size = m[2] ? ` · ${m[2]}` : '';
+    return `Gemma ${ver}${size} (local) ⭐`;
+  }
+  return `${tag} (local)`;
 }
 type ProjectSummary = {
   id: number;
@@ -56,8 +61,11 @@ function Inner({ user }: { user: SessionUser }) {
   const [currentHtml, setCurrentHtml] = useState<string>('');
   const [tab, setTab] = useState<'preview' | 'code'>('preview');
   const [copied, setCopied] = useState(false);
-  const [model, setModel] = useState<string>('llama-3.3-70b-versatile');
-  const [availableModels, setAvailableModels] = useState<string[]>(['llama-3.3-70b-versatile']);
+  // Single-model: o backend ignora qualquer model enviado pelo cliente e usa
+  // sempre o modelo configurado em OLLAMA_MODEL. Buscamos o id canônico via
+  // /api/models para exibir o label correto na UI.
+  const [model, setModel] = useState<string>('ollama:gemma3:4b');
+  const [availableModels, setAvailableModels] = useState<string[]>(['ollama:gemma3:4b']);
   const [modelsLoading, setModelsLoading] = useState(false);
   const sentInitial = useRef(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -71,24 +79,11 @@ function Inner({ user }: { user: SessionUser }) {
         if (cancelled) return;
         const list = Array.isArray(j?.data) ? j.data : [];
         const ids = list
-          .filter((m: any) => m?.active !== false)
           .map((m: any) => m?.id as string)
-          .filter((id: string) => typeof id === 'string')
-          .filter((id: string) => !/whisper|tts|playai|guard/i.test(id));
-        // Recomendado para código: Gemma (Ollama, local) primeiro,
-        // depois Llama grande, depois o resto.
-        const score = (id: string): number => {
-          if (id.startsWith('ollama:gemma')) return 0;
-          if (id.startsWith('ollama:')) return 1;
-          if (/llama-3\.3-70b/i.test(id)) return 2;
-          if (/gpt-oss-120b/i.test(id)) return 3;
-          if (/llama-3\.1-8b/i.test(id)) return 4;
-          return 5;
-        };
-        const sorted = [...ids].sort((a, b) => score(a) - score(b));
-        if (sorted.length) {
-          setAvailableModels(sorted);
-          setModel((prev) => sorted.includes(prev) ? prev : sorted[0]);
+          .filter((id: string) => typeof id === 'string' && id.length > 0);
+        if (ids.length) {
+          setAvailableModels(ids);
+          setModel(ids[0]);
         }
       })
       .catch(() => { /* keep fallback */ })

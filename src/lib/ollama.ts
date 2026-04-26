@@ -3,7 +3,22 @@ import 'server-only';
 export const OLLAMA_BASE_URL =
   process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
 
+/**
+ * API key opcional. Necessária ao usar Ollama Cloud (modelos `*-cloud`,
+ * ex.: `gemma3:27b-cloud`). Para Ollama local, deixar vazio.
+ */
+export const OLLAMA_API_KEY = process.env.OLLAMA_API_KEY || '';
+
 export const OLLAMA_PREFIX = 'ollama:';
+
+/**
+ * Único modelo permitido no projeto. Configurável via env `OLLAMA_MODEL`.
+ * Padrão: `gemma3:4b` (modelo único, controlado, rodando 100% local).
+ */
+export const OLLAMA_MODEL = process.env.OLLAMA_MODEL || 'gemma3:4b';
+
+/** ID canônico exposto para a UI/API (`ollama:<modelo>`). */
+export const DEFAULT_MODEL_ID = `${OLLAMA_PREFIX}${OLLAMA_MODEL}`;
 
 export function isOllamaModel(id: string): boolean {
   return typeof id === 'string' && id.startsWith(OLLAMA_PREFIX);
@@ -17,7 +32,10 @@ export async function listOllamaModels(): Promise<
   Array<{ id: string; object: 'model'; created: number; owned_by: string }>
 > {
   try {
-    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, { cache: 'no-store' });
+    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
+      cache: 'no-store',
+      headers: ollamaAuthHeaders(),
+    });
     if (!r.ok) return [];
     const j: any = await r.json();
     if (!Array.isArray(j?.models)) return [];
@@ -30,6 +48,10 @@ export async function listOllamaModels(): Promise<
   } catch {
     return [];
   }
+}
+
+function ollamaAuthHeaders(): Record<string, string> {
+  return OLLAMA_API_KEY ? { Authorization: `Bearer ${OLLAMA_API_KEY}` } : {};
 }
 
 export interface OllamaChatMessage {
@@ -46,7 +68,10 @@ export async function ollamaChatCompletion(opts: {
   const realModel = stripOllamaPrefix(opts.model);
   const r = await fetch(`${OLLAMA_BASE_URL}/v1/chat/completions`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...ollamaAuthHeaders(),
+    },
     body: JSON.stringify({
       model: realModel,
       messages: opts.messages,
@@ -54,7 +79,7 @@ export async function ollamaChatCompletion(opts: {
       max_tokens: opts.max_tokens ?? 8000,
       stream: false,
     }),
-    // gemma2:2b cold start ~1s; allow up to 2 min
+    // cold start de modelos pequenos é ~1s; modelos cloud podem demorar mais
     signal: AbortSignal.timeout(120_000),
   });
   if (!r.ok) {
