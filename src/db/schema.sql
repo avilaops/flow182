@@ -163,3 +163,9 @@ CREATE TABLE IF NOT EXISTS integration_events (
 );
 CREATE INDEX IF NOT EXISTS idx_integration_events_integration ON integration_events(integration_id);
 CREATE INDEX IF NOT EXISTS idx_integration_events_received ON integration_events(received_at DESC);
+
+-- Builder metadata (template, blocks, schema)
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS template_id TEXT;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS blocks_json JSONB;
+ALTER TABLE projects ADD COLUMN IF NOT EXISTS schema_json JSONB;
+

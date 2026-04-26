@@ -148,6 +148,25 @@ export async function touchProject(projectId: number): Promise<void> {
   await query(`UPDATE projects SET updated_at = NOW() WHERE id = $1`, [projectId]);
 }
 
+/**
+ * Persiste metadados do builder (template selecionado, blocos usados e schema
+ * de dados detectado) no projeto. Usado pelo /api/onboarding após createProject.
+ */
+export async function saveBuilderMeta(
+  projectId: number,
+  meta: { templateId: string; blocks: string[]; schema: unknown }
+): Promise<void> {
+  await query(
+    `UPDATE projects
+        SET template_id = $2,
+            blocks_json = $3::jsonb,
+            schema_json = $4::jsonb,
+            updated_at = NOW()
+      WHERE id = $1`,
+    [projectId, meta.templateId, JSON.stringify(meta.blocks), JSON.stringify(meta.schema)]
+  );
+}
+
 export async function forkPublicProject(
   newOwnerId: number,
   slug: string

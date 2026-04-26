@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { OLLAMA_MODEL, ollamaChatCompletion } from '@/lib/ollama';
 import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { appendMessage, createProject, saveHtml } from '@/lib/projects';
+import { appendMessage, createProject, saveBuilderMeta, saveHtml } from '@/lib/projects';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { logLlmCall } from '@/lib/llm-log';
 import { guardOutput } from '@/lib/llm-guard';
@@ -77,6 +77,11 @@ export async function POST(req: NextRequest) {
     const projectName = answers.name?.trim() || 'Novo App';
     const proj = await createProject(user.id, projectName);
     projectId = proj.id;
+    await saveBuilderMeta(projectId, {
+      templateId: classifier.templateId,
+      blocks: classifier.blocks,
+      schema: classifier.schema,
+    });
     await appendMessage(projectId, 'user', userPrompt);
 
     // 3) chama LLM
