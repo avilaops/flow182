@@ -1,11 +1,13 @@
 'use client';
 import Link from 'next/link';
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useState, Suspense } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { ArrowRight, Loader2 } from 'lucide-react';
 
-export default function SignIn() {
+function SignInInner() {
   const router = useRouter();
+  const sp = useSearchParams();
+  const next = sp.get('next');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -21,7 +23,7 @@ export default function SignIn() {
     });
     const data = await r.json();
     if (!r.ok) { setError(data.error || 'Credenciais inválidas'); setLoading(false); return; }
-    router.push('/app');
+    router.push(next && next.startsWith('/') ? next : '/dashboard');
   };
 
   return (
@@ -49,4 +51,8 @@ export default function SignIn() {
       `}</style>
     </main>
   );
+}
+
+export default function SignIn() {
+  return <Suspense fallback={null}><SignInInner /></Suspense>;
 }

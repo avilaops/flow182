@@ -26,7 +26,7 @@ function Form() {
     if (!r.ok) { setError(data.error || 'Erro ao criar conta'); setLoading(false); return; }
     const target = initialPrompt
       ? `/app?prompt=${encodeURIComponent(initialPrompt)}`
-      : '/app';
+      : '/dashboard';
     router.push(target);
   };
 

@@ -1,0 +1,240 @@
+'use client';
+import { useMemo, useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import {
+  Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
+  FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
+} from 'lucide-react';
+import type { SessionUser } from '@/lib/auth';
+
+type Project = {
+  id: number;
+  slug: string;
+  name: string;
+  description: string | null;
+  status: string;
+  is_public: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export default function DashboardClient({
+  user,
+  initialProjects,
+}: {
+  user: SessionUser;
+  initialProjects: Project[];
+}) {
+  const router = useRouter();
+  const [projects, setProjects] = useState<Project[]>(initialProjects);
+  const [search, setSearch] = useState('');
+  const [copiedId, setCopiedId] = useState<number | null>(null);
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return projects;
+    return projects.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        (p.description?.toLowerCase().includes(q) ?? false)
+    );
+  }, [projects, search]);
+
+  const remove = async (id: number) => {
+    if (!confirm('Excluir este projeto? Esta ação não pode ser desfeita.')) return;
+    const r = await fetch(`/api/projects/${id}`, { method: 'DELETE' });
+    if (r.ok) setProjects((ps) => ps.filter((p) => p.id !== id));
+  };
+
+  const copyLink = async (slug: string, id: number) => {
+    try {
+      await navigator.clipboard.writeText(`${window.location.origin}/share/${slug}`);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId(null), 1500);
+    } catch {}
+  };
+
+  const logout = async () => {
+    await fetch('/api/auth/signout', { method: 'POST' });
+    router.push('/');
+  };
+
+  return (
+    <div className="min-h-screen bg-flow-bg text-white">
+      <div className="aurora pointer-events-none fixed inset-0 -z-10 opacity-50" />
+
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-flow-bg/80 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
+          <Link href="/" className="flex items-center gap-2 font-bold">
+            <Logo size={26} />
+            <span className="gradient-text text-lg">Flow 182</span>
+          </Link>
+          <nav className="flex items-center gap-2 text-sm">
+            <Link
+              href="/pricing"
+              className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-white/70 hover:bg-white/5 hover:text-white sm:flex"
+            >
+              <CreditCard className="h-4 w-4" /> Planos
+            </Link>
+            <Link
+              href="/settings"
+              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-white/70 hover:bg-white/5 hover:text-white"
+            >
+              <Settings className="h-4 w-4" /> Conta
+            </Link>
+            <span className="rounded-full bg-white/5 px-3 py-1.5 text-xs">
+              {user.credits} créditos
+            </span>
+            <button
+              onClick={logout}
+              className="rounded-full p-2 text-white/70 hover:bg-white/5 hover:text-white"
+              title="Sair"
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-6xl px-6 py-10">
+        <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">
+              Olá, <span className="gradient-text">{user.name || 'builder'}</span> 👋
+            </h1>
+            <p className="mt-1 text-sm text-white/60">
+              {projects.length === 0
+                ? 'Comece criando seu primeiro app.'
+                : `Você tem ${projects.length} projeto${projects.length === 1 ? '' : 's'}.`}
+            </p>
+          </div>
+          <Link
+            href="/app"
+            className="btn-primary inline-flex items-center gap-2 self-start md:self-auto"
+          >
+            <Plus className="h-4 w-4" /> Novo projeto
+          </Link>
+        </div>
+
+        {projects.length > 0 && (
+          <div className="mb-6 flex items-center gap-3">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
+              <input
+                aria-label="Buscar projetos"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Buscar projetos..."
+                className="w-full rounded-2xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-white/40 focus:border-white/20"
+              />
+            </div>
+          </div>
+        )}
+
+        {projects.length === 0 ? (
+          <EmptyState />
+        ) : filtered.length === 0 ? (
+          <div className="card mx-auto max-w-md rounded-2xl px-6 py-10 text-center text-sm text-white/60">
+            Nenhum projeto encontrado para “{search}”.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {filtered.map((p) => (
+              <article
+                key={p.id}
+                className="card group relative flex flex-col rounded-2xl p-5 transition hover:border-white/20"
+              >
+                <div className="mb-3 flex items-start justify-between gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-flow-pink to-flow-purple">
+                    <Sparkles className="h-5 w-5" />
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {p.is_public ? (
+                      <button
+                        onClick={() => copyLink(p.slug, p.id)}
+                        className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-flow-pink hover:bg-white/10"
+                        title="Copiar link público"
+                      >
+                        {copiedId === p.id ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <Globe className="h-3 w-3" />
+                        )}
+                        {copiedId === p.id ? 'Copiado' : 'Público'}
+                      </button>
+                    ) : (
+                      <span
+                        className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-white/50"
+                        title="Privado"
+                      >
+                        <Lock className="h-3 w-3" /> Privado
+                      </span>
+                    )}
+                    <button
+                      onClick={() => remove(p.id)}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-red-400 group-hover:opacity-100"
+                      title="Excluir"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <Link href={`/app?project=${p.id}`} className="flex-1">
+                  <h3 className="mb-1 line-clamp-1 font-semibold">{p.name}</h3>
+                  {p.description && (
+                    <p className="line-clamp-2 text-xs text-white/50">{p.description}</p>
+                  )}
+                </Link>
+                <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-white/40">
+                  <span>{new Date(p.updated_at).toLocaleDateString('pt-BR')}</span>
+                  <Link
+                    href={`/app?project=${p.id}`}
+                    className="flex items-center gap-1 text-white/60 hover:text-white"
+                  >
+                    Abrir <ArrowRight className="h-3 w-3" />
+                  </Link>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+}
+
+function EmptyState() {
+  return (
+    <div className="card mx-auto max-w-2xl rounded-3xl p-10 text-center">
+      <div className="mx-auto mb-6 inline-flex h-16 w-16 items-center justify-center rounded-3xl bg-gradient-to-br from-flow-pink via-flow-orange to-flow-purple">
+        <FolderOpen className="h-7 w-7" />
+      </div>
+      <h2 className="mb-2 text-2xl font-bold">Vamos criar seu primeiro app</h2>
+      <p className="mb-6 text-sm text-white/60">
+        Descreva uma ideia em português, deixe a IA construir e itere por chat.
+      </p>
+      <Link href="/app" className="btn-primary inline-flex items-center gap-2">
+        <Plus className="h-4 w-4" /> Criar agora
+      </Link>
+    </div>
+  );
+}
+
+function Logo({ size = 28 }: { size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
+      <defs>
+        <linearGradient id="lgDash" x1="0" y1="0" x2="32" y2="32">
+          <stop offset="0%" stopColor="#FF3D7F" />
+          <stop offset="50%" stopColor="#FF7847" />
+          <stop offset="100%" stopColor="#7B5CFF" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M16 2c2 6 6 10 12 12-6 2-10 6-12 12-2-6-6-10-12-12 6-2 10-6 12-12z"
+        fill="url(#lgDash)"
+      />
+    </svg>
+  );
+}

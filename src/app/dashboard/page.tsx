@@ -1,0 +1,14 @@
+import { redirect } from 'next/navigation';
+import { getSessionUser } from '@/lib/auth';
+import { listUserProjects } from '@/lib/projects';
+import DashboardClient from './DashboardClient';
+
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
+
+export default async function DashboardPage() {
+  const user = await getSessionUser();
+  if (!user) redirect('/signin');
+  const projects = await listUserProjects(user.id);
+  return <DashboardClient user={user} initialProjects={projects} />;
+}

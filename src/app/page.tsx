@@ -36,6 +36,8 @@ export default function LandingPage() {
         <div className="hidden items-center gap-8 text-sm text-white/70 md:flex">
           <a href="#features" className="hover:text-white">Recursos</a>
           <a href="#showcase" className="hover:text-white">Showcase</a>
+          <Link href="/explore" className="hover:text-white">Explorar</Link>
+          <Link href="/templates" className="hover:text-white">Templates</Link>
           <a href="#pricing" className="hover:text-white">Planos</a>
           <a href="#faq" className="hover:text-white">FAQ</a>
         </div>
