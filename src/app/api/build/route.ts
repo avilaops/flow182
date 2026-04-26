@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { groq, DEFAULT_MODEL, SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
+import { isOllamaModel, ollamaChatCompletion } from '@/lib/ollama';
 import { getSessionUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import {
@@ -54,18 +55,34 @@ export async function POST(req: NextRequest) {
       await appendMessage(projectId, 'user', String(lastUser.content));
     }
 
-    const completion = await groq.chat.completions.create({
-      model: requestedModel,
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT_BUILDER },
-        ...messages.map((m: any) => ({ role: m.role, content: m.content })),
-      ],
-      temperature: 0.6,
-      max_tokens: 16000,
-    });
-    const reply = completion.choices[0]?.message?.content || '';
+    let reply: string;
+    let tokens: number | null = null;
+    if (isOllamaModel(requestedModel)) {
+      const out = await ollamaChatCompletion({
+        model: requestedModel,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT_BUILDER },
+          ...messages.map((m: any) => ({ role: m.role, content: m.content })),
+        ],
+        temperature: 0.6,
+        max_tokens: 8000,
+      });
+      reply = out.content;
+      tokens = out.total_tokens;
+    } else {
+      const completion = await groq.chat.completions.create({
+        model: requestedModel,
+        messages: [
+          { role: 'system', content: SYSTEM_PROMPT_BUILDER },
+          ...messages.map((m: any) => ({ role: m.role, content: m.content })),
+        ],
+        temperature: 0.6,
+        max_tokens: 16000,
+      });
+      reply = completion.choices[0]?.message?.content || '';
+      tokens = (completion as any)?.usage?.total_tokens ?? null;
+    }
     const html = extractHtml(reply);
-    const tokens = (completion as any)?.usage?.total_tokens ?? null;
 
     await appendMessage(projectId, 'assistant', reply, tokens ?? undefined);
     if (html) {

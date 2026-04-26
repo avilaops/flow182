@@ -11,6 +11,14 @@ import {
 import type { SessionUser } from '@/lib/auth';
 
 type Msg = { role: 'user' | 'assistant'; content: string; html?: string };
+
+function prettyModelLabel(id: string): string {
+  if (id.startsWith('ollama:gemma2:2b')) return 'Gemma 2 2B (local) ⭐';
+  if (id.startsWith('ollama:gemma3')) return 'Gemma 3 (local) ⭐';
+  if (id.startsWith('ollama:gemma')) return id.replace('ollama:', 'Gemma · ') + ' (local)';
+  if (id.startsWith('ollama:')) return id.replace('ollama:', '') + ' (local)';
+  return id;
+}
 type ProjectSummary = {
   id: number;
   slug: string;
@@ -67,9 +75,20 @@ function Inner({ user }: { user: SessionUser }) {
           .map((m: any) => m?.id as string)
           .filter((id: string) => typeof id === 'string')
           .filter((id: string) => !/whisper|tts|playai|guard/i.test(id));
-        if (ids.length) {
-          setAvailableModels(ids);
-          setModel((prev) => ids.includes(prev) ? prev : ids[0]);
+        // Recomendado para código: Gemma (Ollama, local) primeiro,
+        // depois Llama grande, depois o resto.
+        const score = (id: string): number => {
+          if (id.startsWith('ollama:gemma')) return 0;
+          if (id.startsWith('ollama:')) return 1;
+          if (/llama-3\.3-70b/i.test(id)) return 2;
+          if (/gpt-oss-120b/i.test(id)) return 3;
+          if (/llama-3\.1-8b/i.test(id)) return 4;
+          return 5;
+        };
+        const sorted = [...ids].sort((a, b) => score(a) - score(b));
+        if (sorted.length) {
+          setAvailableModels(sorted);
+          setModel((prev) => sorted.includes(prev) ? prev : sorted[0]);
         }
       })
       .catch(() => { /* keep fallback */ })
@@ -318,9 +337,11 @@ function Inner({ user }: { user: SessionUser }) {
               value={model}
               onChange={(e) => setModel(e.target.value)}
               disabled={loading}
-              className="max-w-[140px] truncate rounded-full bg-white/5 px-2 py-1 text-[11px] outline-none hover:bg-white/10 disabled:opacity-50"
+              className="max-w-[170px] truncate rounded-full bg-white/5 px-2 py-1 text-[11px] outline-none hover:bg-white/10 disabled:opacity-50"
             >
-              {availableModels.map((m) => <option key={m} value={m} className="bg-flow-bg">{m}</option>)}
+              {availableModels.map((m) => (
+                <option key={m} value={m} className="bg-flow-bg">{prettyModelLabel(m)}</option>
+              ))}
             </select>
             {modelsLoading && <Loader2 className="h-3 w-3 animate-spin opacity-60" />}
             <span className="rounded-full bg-white/5 px-2 py-1" title="Créditos restantes">{credits} cr.</span>
