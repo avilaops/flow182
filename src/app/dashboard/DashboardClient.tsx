@@ -7,6 +7,7 @@ import {
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
   Archive, ArchiveRestore, Square, CheckSquare, X as XIcon,
+  Download,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -341,6 +342,14 @@ export default function DashboardClient({
                     >
                       <Copy className="h-3.5 w-3.5" />
                     </button>
+                    <a
+                      href={`/api/projects/${p.id}/export`}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-flow-pink group-hover:opacity-100"
+                      title="Exportar (JSON)"
+                      download
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </a>
                     <button
                       onClick={() => toggleArchive(p.id, viewMode !== 'archived')}
                       className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-flow-purple group-hover:opacity-100"

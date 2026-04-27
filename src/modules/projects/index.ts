@@ -268,6 +268,64 @@ export async function forkPublicProject(
   return cloned;
 }
 
+/**
+ * Project export — owner-scoped JSON snapshot. Returns project metadata
+ * and all attached files (path/content/language) so the user can keep a
+ * portable backup. user_id and internal numeric ids are NOT included
+ * because they are meaningless outside this database.
+ */
+export type ProjectExport = {
+  format: 'flow182.project';
+  version: 1;
+  exported_at: string;
+  project: {
+    slug: string;
+    name: string;
+    description: string | null;
+    status: string;
+    is_public: boolean;
+    created_at: string;
+    updated_at: string;
+    template_id: string | null;
+    blocks_json: string[] | null;
+    schema_json: { sql?: string; tables?: unknown[] } | null;
+  };
+  files: Array<{ path: string; language: string | null; content: string }>;
+};
+
+export async function getProjectExport(
+  userId: number,
+  projectId: number
+): Promise<ProjectExport | null> {
+  const p = await getProject(userId, projectId);
+  if (!p) return null;
+  const files = await query<{ path: string; language: string | null; content: string }>(
+    `SELECT path, language, content
+       FROM project_files
+      WHERE project_id = $1
+      ORDER BY path ASC`,
+    [p.id]
+  );
+  return {
+    format: 'flow182.project',
+    version: 1,
+    exported_at: new Date().toISOString(),
+    project: {
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      status: p.status,
+      is_public: p.is_public,
+      created_at: p.created_at,
+      updated_at: p.updated_at,
+      template_id: p.template_id,
+      blocks_json: p.blocks_json,
+      schema_json: p.schema_json,
+    },
+    files,
+  };
+}
+
 export async function duplicateProject(
   userId: number,
   projectId: number
