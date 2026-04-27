@@ -130,6 +130,26 @@ export async function deleteProject(userId: number, projectId: number): Promise<
 }
 
 /**
+ * Bulk hard-delete. Owner-scoped: only deletes rows where user_id
+ * matches, so a malicious id list cannot touch other users' projects.
+ * Returns the number of deleted rows. Cascades (project_files,
+ * chat_messages, deployments) follow whatever the schema declares.
+ */
+export async function deleteManyProjects(
+  userId: number,
+  projectIds: number[]
+): Promise<number> {
+  if (!projectIds.length) return 0;
+  const rows = await query<{ id: number }>(
+    `DELETE FROM projects
+      WHERE user_id = $1 AND id = ANY($2::int[])
+      RETURNING id`,
+    [userId, projectIds]
+  );
+  return rows.length;
+}
+
+/**
  * Soft-archive (or unarchive) a project. Sets archived_at = NOW() / NULL.
  * Keeps all data (HTML, files, deployments) and only hides from the
  * default dashboard listing.

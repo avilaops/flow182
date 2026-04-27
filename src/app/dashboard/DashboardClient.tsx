@@ -170,6 +170,37 @@ export default function DashboardClient({
     }
   };
 
+  const bulkDelete = async () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    const msg =
+      ids.length === 1
+        ? 'Excluir este app? Esta ação não pode ser desfeita.'
+        : `Excluir ${ids.length} apps? Esta ação não pode ser desfeita.`;
+    if (!confirm(msg)) return;
+    setBulkBusy(true);
+    try {
+      const r = await fetch('/api/projects/bulk-delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!r.ok) {
+        alert('Falha ao excluir em massa');
+        return;
+      }
+      const j = await r.json().catch(() => ({ count: 0 }));
+      const removed = new Set(ids);
+      setProjects((ps) => ps.filter((p) => !removed.has(p.id)));
+      setSelected(new Set());
+      if (typeof j.count === 'number' && j.count !== ids.length) {
+        alert(`${j.count} de ${ids.length} apps excluídos.`);
+      }
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const copyLink = async (slug: string, id: number) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/share/${slug}`);
@@ -506,6 +537,15 @@ export default function DashboardClient({
                 <Archive className="h-4 w-4" /> Arquivar
               </>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={bulkDelete}
+            disabled={bulkBusy}
+            className="flex items-center gap-1.5 rounded-full bg-red-500/20 px-4 py-1.5 text-sm text-red-300 transition hover:bg-red-500/30 disabled:opacity-50"
+            title="Excluir selecionados"
+          >
+            <Trash2 className="h-4 w-4" /> Excluir
           </button>
           <button
             type="button"
