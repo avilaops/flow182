@@ -347,6 +347,39 @@ export async function getProjectExport(
 }
 
 /**
+ * Bulk export bundle — multiple ProjectExport snapshots in a single
+ * JSON envelope. Owner-scoped (each id passes through getProjectExport
+ * which already requires user_id match), so a malicious id list
+ * cannot leak other users' projects; missing/foreign ids are silently
+ * dropped from the bundle.
+ */
+export type ProjectExportBundle = {
+  format: 'flow182.projects.bundle';
+  version: 1;
+  exported_at: string;
+  count: number;
+  projects: ProjectExport[];
+};
+
+export async function getManyProjectsExport(
+  userId: number,
+  projectIds: number[]
+): Promise<ProjectExportBundle> {
+  const out: ProjectExport[] = [];
+  for (const id of projectIds) {
+    const one = await getProjectExport(userId, id);
+    if (one) out.push(one);
+  }
+  return {
+    format: 'flow182.projects.bundle',
+    version: 1,
+    exported_at: new Date().toISOString(),
+    count: out.length,
+    projects: out,
+  };
+}
+
+/**
  * Project import — inverse of getProjectExport. Validates the JSON
  * shape, then creates a new project for the given user with a fresh
  * slug + id (the source slug/id are intentionally ignored, since a

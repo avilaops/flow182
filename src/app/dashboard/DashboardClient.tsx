@@ -189,6 +189,39 @@ export default function DashboardClient({
     }
   };
 
+  const bulkExport = async () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    setBulkBusy(true);
+    try {
+      const r = await fetch('/api/projects/bulk-export', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids }),
+      });
+      if (!r.ok) {
+        alert('Falha ao exportar em massa');
+        return;
+      }
+      // Filename comes from Content-Disposition; fall back to a sane default.
+      const cd = r.headers.get('content-disposition') || '';
+      const m = /filename="([^"]+)"/.exec(cd);
+      const filename = m?.[1] || 'flow182-bundle.json';
+      const blob = await r.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      // Revoke after the click to avoid leaking the object URL.
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
   const bulkDelete = async () => {
     const ids = Array.from(selected);
     if (!ids.length) return;
@@ -573,6 +606,15 @@ export default function DashboardClient({
                 <Archive className="h-4 w-4" /> Arquivar
               </>
             )}
+          </button>
+          <button
+            type="button"
+            onClick={bulkExport}
+            disabled={bulkBusy}
+            className="flex items-center gap-1.5 rounded-full bg-flow-purple/20 px-4 py-1.5 text-sm text-flow-purple transition hover:bg-flow-purple/30 disabled:opacity-50"
+            title="Exportar selecionados (JSON)"
+          >
+            <Download className="h-4 w-4" /> Exportar
           </button>
           <button
             type="button"
