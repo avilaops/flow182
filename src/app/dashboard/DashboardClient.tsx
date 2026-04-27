@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
-  LayoutGrid, Database, AlertTriangle, Zap,
+  LayoutGrid, Database, AlertTriangle, Zap, TrendingUp,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -38,9 +38,11 @@ type Project = {
 export default function DashboardClient({
   user,
   initialProjects,
+  isAdmin = false,
 }: {
   user: SessionUser;
   initialProjects: Project[];
+  isAdmin?: boolean;
 }) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>(initialProjects);
@@ -100,6 +102,15 @@ export default function DashboardClient({
             <span className="gradient-text text-lg">Flow 182</span>
           </Link>
           <nav className="flex items-center gap-2 text-sm">
+            {isAdmin && (
+              <Link
+                href="/dashboard/admin/funnel"
+                className="hidden items-center gap-1.5 rounded-full bg-flow-pink/10 px-3 py-1.5 text-flow-pink hover:bg-flow-pink/20 sm:flex"
+                title="Admin: funil & métricas"
+              >
+                <TrendingUp className="h-4 w-4" /> Admin
+              </Link>
+            )}
             <Link
               href="/dashboard/billing"
               className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-white/70 hover:bg-white/5 hover:text-white sm:flex"

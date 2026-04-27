@@ -29,6 +29,7 @@ import {
 } from '@/modules/projects';
 import { trackEvent } from '@/modules/analytics';
 import { PLAN_CREDITS } from '@/modules/billing/plans';
+import { buildCacheKey, getCachedReply, setCachedReply } from '@/core/ai/cache';
 
 import { query } from '@/infra/db';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
@@ -219,37 +220,75 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
     ];
 
     const engine = getEngine('web');
-    let reply: string;
-    let html: string;
+    let reply = '';
+    let html = '';
+    let cacheHit = false;
 
-    try {
-      const out = await engine.generateProject({
-        messages: baseMessages,
-        templateId,
-        blockIds,
-        schemaSql,
-      });
-      reply = out.reply;
-      html = out.artifact;
-      tokens = out.tokens;
-    } catch (err: any) {
-      console.error('[orchestrator] engine call failed:', err?.message || err);
-      await logLlmCall({
-        userId: user.id, projectId, model: usedModel,
-        promptChars, responseChars, tokens,
-        latencyMs: Date.now() - startedAt,
-        status: 'error', flags: Array.from(flags),
-        error: `ollama_unavailable: ${String(err?.message || err)}`,
-      });
-      return NextResponse.json(
-        {
-          error:
-            'O modelo local (Ollama) não está disponível no momento. ' +
-            'Verifique se o serviço Ollama está rodando e o modelo ' +
-            `\`${OLLAMA_MODEL}\` foi baixado (\`ollama pull ${OLLAMA_MODEL}\`).`,
-        },
-        { status: 503, headers: rateLimitHeaders(rl) }
-      );
+    // Try cache first (only when no project history yet — first generation is the
+    // most repeated path: same template + same block + similar prompt = same output).
+    const cacheable = !existingProject;
+    const cacheKey = cacheable
+      ? buildCacheKey({
+          model: usedModel,
+          messages: baseMessages,
+          templateId,
+          blockIds,
+          schemaSql,
+        })
+      : null;
+
+    if (cacheKey) {
+      const cached = await getCachedReply(cacheKey);
+      if (cached) {
+        cacheHit = true;
+        reply = cached.reply;
+        html = cached.artifact || '';
+        tokens = cached.tokens ?? 0;
+        trackEvent('llm_cache_hit', {
+          userId: user.id,
+          props: { model: usedModel, hitCount: cached.hitCount },
+        });
+      }
+    }
+
+    if (!cacheHit) {
+      try {
+        const out = await engine.generateProject({
+          messages: baseMessages,
+          templateId,
+          blockIds,
+          schemaSql,
+        });
+        reply = out.reply;
+        html = out.artifact;
+        tokens = out.tokens;
+        if (cacheKey) {
+          await setCachedReply(cacheKey, {
+            model: usedModel,
+            reply,
+            artifact: html,
+            tokens,
+          });
+        }
+      } catch (err: any) {
+        console.error('[orchestrator] engine call failed:', err?.message || err);
+        await logLlmCall({
+          userId: user.id, projectId, model: usedModel,
+          promptChars, responseChars, tokens,
+          latencyMs: Date.now() - startedAt,
+          status: 'error', flags: Array.from(flags),
+          error: `ollama_unavailable: ${String(err?.message || err)}`,
+        });
+        return NextResponse.json(
+          {
+            error:
+              'O modelo local (Ollama) não está disponível no momento. ' +
+              'Verifique se o serviço Ollama está rodando e o modelo ' +
+              `\`${OLLAMA_MODEL}\` foi baixado (\`ollama pull ${OLLAMA_MODEL}\`).`,
+          },
+          { status: 503, headers: rateLimitHeaders(rl) }
+        );
+      }
     }
 
     // ---- Output guard --------------------------------------------------
