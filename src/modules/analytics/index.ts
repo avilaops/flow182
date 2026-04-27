@@ -68,3 +68,35 @@ export async function getViewCountsForProjects(
   for (const r of rows) out.set(r.pid, r.c);
   return out;
 }
+
+export type TopApp = {
+  id: number;
+  slug: string;
+  name: string;
+  is_public: boolean;
+  archived_at: string | null;
+  owner_email: string;
+  owner_name: string | null;
+  views: number;
+};
+
+/**
+ * Top public apps by 'share_view' count in the last `days` days.
+ * Cross-tenant — for admin use only. Caller must gate with isAdmin().
+ */
+export async function getTopAppsByViews(days = 30, limit = 20): Promise<TopApp[]> {
+  return query<TopApp>(
+    `SELECT p.id, p.slug, p.name, p.is_public, p.archived_at,
+            u.email AS owner_email, u.name AS owner_name,
+            COUNT(*)::int AS views
+       FROM analytics_events e
+       JOIN projects p ON p.id = (e.props->>'projectId')::int
+       JOIN users u ON u.id = p.user_id
+      WHERE e.name = 'share_view'
+        AND e.occurred_at > NOW() - ($1::int || ' days')::interval
+      GROUP BY p.id, u.email, u.name
+      ORDER BY views DESC
+      LIMIT $2`,
+    [days, limit]
+  );
+}
