@@ -18,6 +18,7 @@ import {
   apiUnauthenticated,
   apiFail,
 } from '@/lib/api-response';
+import { withObservability } from '@/lib/observability';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -44,10 +45,12 @@ function extractHtml(text: string): string {
  *  5. Retorna { project_id, html, classifier }.
  */
 export async function POST(req: NextRequest) {
+  return withObservability(req, async (tag) => {
   const startedAt = Date.now();
 
   const user = await getSessionUser();
   if (!user) return apiUnauthenticated();
+  tag.userId = user.id;
 
   const rl = await rateLimit(`onboarding:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
@@ -183,4 +186,5 @@ export async function POST(req: NextRequest) {
       { code: 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
     );
   }
+  });
 }

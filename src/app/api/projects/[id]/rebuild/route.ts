@@ -19,6 +19,7 @@ import {
   apiFail,
   apiFromAppError,
 } from '@/lib/api-response';
+import { withObservability } from '@/lib/observability';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,9 +39,10 @@ function parseId(s: string): number | null {
 }
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string } },
 ) {
+  return withObservability(req, async (tag) => {
   const startedAt = Date.now();
   let promptChars = 0;
   let responseChars = 0;
@@ -48,6 +50,7 @@ export async function POST(
 
   const user = await getSessionUser();
   if (!user) return apiUnauthenticated();
+  tag.userId = user.id;
 
   const id = parseId(params.id);
   if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
@@ -149,4 +152,5 @@ export async function POST(
     { project_id: id, html, reply },
     { headers: rateLimitHeaders(rl) },
   );
+  });
 }

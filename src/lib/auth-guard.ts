@@ -10,6 +10,7 @@ import {
 import { rateLimit, rateLimitHeaders, type RateLimitResult } from './rate-limit';
 import { NextResponse } from 'next/server';
 import { BaseAppError } from './errors';
+import { requestLogger } from './observability';
 
 /**
  * auth-guard.ts — Phase 02 (Padronização de Autenticação)
@@ -73,14 +74,52 @@ export function withAuth<TArgs extends unknown[], TRet>(
   handler: (user: SessionUser, ...args: TArgs) => Promise<TRet>,
 ): (...args: TArgs) => Promise<TRet | NextResponse<ApiError>> {
   return async (...args: TArgs) => {
+    // Phase 05: best-effort observability if first arg looks like a NextRequest.
+    const maybeReq = args[0] as unknown;
+    const tag =
+      maybeReq && typeof maybeReq === 'object' && 'url' in (maybeReq as object) && 'headers' in (maybeReq as object)
+        ? requestLogger(maybeReq as NextRequest)
+        : null;
     try {
       const user = await requireUser();
-      return await handler(user, ...args);
+      if (tag) tag.userId = user.id;
+      const out = await handler(user, ...args);
+      if (tag && out instanceof NextResponse) tag.finish(out.status, { userId: user.id });
+      else if (tag) tag.finish(200, { userId: user.id });
+      return out;
     } catch (e) {
       if (e instanceof AuthError) {
+        tag?.finish(401);
         return apiUnauthenticated();
       }
       console.error('[withAuth] unexpected error', e);
+      tag?.finish(500, { error: String((e as any)?.message || e) });
+      return apiServerError();
+    }
+  };
+}
+
+/**
+ * Wrapper para rotas PÚBLICAS (sem autenticação) que ainda querem
+ * registro automático no buffer de observability. Use em endpoints
+ * como /api/health quando quiser visibilidade no painel admin.
+ *
+ * Em caso de exceção não tratada devolve `apiServerError()` (500) e
+ * marca o tag com o erro.
+ */
+export function withPublic<TArgs extends [NextRequest, ...unknown[]], TRet>(
+  handler: (...args: TArgs) => Promise<TRet>,
+): (...args: TArgs) => Promise<TRet | NextResponse<ApiError>> {
+  return async (...args: TArgs) => {
+    const tag = requestLogger(args[0] as NextRequest);
+    try {
+      const out = await handler(...args);
+      if (out instanceof NextResponse) tag.finish(out.status);
+      else tag.finish(200);
+      return out;
+    } catch (e) {
+      console.error('[withPublic] unexpected error', e);
+      tag.finish(500, { error: String((e as any)?.message || e) });
       return apiServerError();
     }
   };

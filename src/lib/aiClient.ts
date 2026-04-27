@@ -8,6 +8,7 @@ import {
 } from '@/lib/ollama';
 import { guardOutput } from '@/lib/llm-guard';
 import { TEMPLATES } from '@/lib/builder/templates';
+import { withCache } from '@/lib/cache';
 
 /**
  * aiClient.ts — Phase 04 (AI Client Abstraction)
@@ -74,6 +75,21 @@ export type TechnologyInfo = {
   metadata?: Record<string, unknown>;
 };
 
+/**
+ * Phase 05: per-driver rate quota snapshot. Drivers that talk to a
+ * metered upstream (e.g. PlatformDriver hitting an external API with
+ * `X-RateLimit-*` headers) can update this on every response. Drivers
+ * with no notion of quota (Ollama local/cloud) leave it `null`.
+ */
+export type QuotaStatus = {
+  driver: AIDriver;
+  remaining: number | null;
+  limit: number | null;
+  /** Unix ms when the quota resets, or null if unknown. */
+  resetAt: number | null;
+  updatedAt: number;
+};
+
 export interface AIClient {
   runLLM(input: RunLLMInput): Promise<RunLLMOutput>;
   queryRAG(
@@ -83,6 +99,7 @@ export interface AIClient {
   runMCP(tool: string, input: unknown): Promise<McpResult>;
   getTemplates(): Promise<TemplateInfo[]>;
   getTechnologies(): Promise<TechnologyInfo[]>;
+  getQuotaStatus(): QuotaStatus;
 }
 
 export type AIDriver = 'ollama' | 'mock' | 'platform';
@@ -116,6 +133,14 @@ const MOCK_TECHNOLOGIES: TechnologyInfo[] = [
 ];
 
 export class MockDriver implements AIClient {
+  protected quota: QuotaStatus = {
+    driver: 'mock',
+    remaining: null,
+    limit: null,
+    resetAt: null,
+    updatedAt: Date.now(),
+  };
+
   async runLLM(input: RunLLMInput): Promise<RunLLMOutput> {
     const startedAt = Date.now();
     const lastUser = [...input.messages].reverse().find(m => m.role === 'user');
@@ -152,16 +177,23 @@ export class MockDriver implements AIClient {
   }
 
   async getTemplates(): Promise<TemplateInfo[]> {
-    return Object.values(TEMPLATES).map(t => ({
-      id: t.id,
-      name: t.name,
-      description: t.short,
-      tags: t.defaultBlocks.slice(),
-    }));
+    // Phase 05: 5min cache. Templates are static at runtime.
+    return withCache('ai:templates:mock', 300, async () =>
+      Object.values(TEMPLATES).map(t => ({
+        id: t.id,
+        name: t.name,
+        description: t.short,
+        tags: t.defaultBlocks.slice(),
+      })),
+    );
   }
 
   async getTechnologies(): Promise<TechnologyInfo[]> {
-    return MOCK_TECHNOLOGIES.slice();
+    return withCache('ai:technologies:mock', 300, async () => MOCK_TECHNOLOGIES.slice());
+  }
+
+  getQuotaStatus(): QuotaStatus {
+    return { ...this.quota };
   }
 }
 
@@ -179,6 +211,13 @@ export class MockDriver implements AIClient {
  */
 export class OllamaDriver implements AIClient {
   private readonly mock = new MockDriver();
+  private quota: QuotaStatus = {
+    driver: 'ollama',
+    remaining: null,
+    limit: null,
+    resetAt: null,
+    updatedAt: Date.now(),
+  };
 
   async runLLM(input: RunLLMInput): Promise<RunLLMOutput> {
     const startedAt = Date.now();
@@ -212,6 +251,11 @@ export class OllamaDriver implements AIClient {
   getTechnologies() {
     return this.mock.getTechnologies();
   }
+
+  getQuotaStatus(): QuotaStatus {
+    // Ollama has no notion of quota — return placeholder snapshot.
+    return { ...this.quota };
+  }
 }
 
 // --------------------------------------------------------------------------
@@ -225,6 +269,31 @@ export class OllamaDriver implements AIClient {
  * templates/tecnologias), esta classe é a única que precisa ser preenchida.
  */
 export class PlatformDriver implements AIClient {
+  private quota: QuotaStatus = {
+    driver: 'platform',
+    remaining: null,
+    limit: null,
+    resetAt: null,
+    updatedAt: Date.now(),
+  };
+
+  /**
+   * Hook used by future Platform implementation: parse `X-RateLimit-*`
+   * style headers from upstream responses and update the snapshot.
+   */
+  protected updateQuotaFromHeaders(headers: Headers): void {
+    const remaining = Number(headers.get('x-ratelimit-remaining'));
+    const limit = Number(headers.get('x-ratelimit-limit'));
+    const reset = Number(headers.get('x-ratelimit-reset'));
+    this.quota = {
+      driver: 'platform',
+      remaining: Number.isFinite(remaining) ? remaining : null,
+      limit: Number.isFinite(limit) ? limit : null,
+      resetAt: Number.isFinite(reset) ? reset * 1000 : null,
+      updatedAt: Date.now(),
+    };
+  }
+
   async runLLM(_input: RunLLMInput): Promise<RunLLMOutput> {
     throw new Error('platform_driver_not_yet_implemented');
   }
@@ -239,6 +308,9 @@ export class PlatformDriver implements AIClient {
   }
   async getTechnologies(): Promise<TechnologyInfo[]> {
     throw new Error('platform_driver_not_yet_implemented');
+  }
+  getQuotaStatus(): QuotaStatus {
+    return { ...this.quota };
   }
 }
 
@@ -260,6 +332,11 @@ function pickDriver(): AIClient {
 }
 
 export const aiClient: AIClient = pickDriver();
+
+/** Snapshot of the current driver's quota status (Phase 05). */
+export function getQuotaStatus(): QuotaStatus {
+  return aiClient.getQuotaStatus();
+}
 
 // --------------------------------------------------------------------------
 // Provider info helpers (for routes that need to expose model metadata)

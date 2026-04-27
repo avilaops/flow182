@@ -26,6 +26,7 @@ import {
   apiUnauthenticated,
   apiFail,
 } from '@/lib/api-response';
+import { withObservability } from '@/lib/observability';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -70,6 +71,7 @@ function deriveProjectName(prompt: string): string {
 }
 
 export async function POST(req: NextRequest) {
+  return withObservability(req, async (tag) => {
   const startedAt = Date.now();
   const flags = new Set<GuardFlag>();
   let projectId: number | null = null;
@@ -80,6 +82,7 @@ export async function POST(req: NextRequest) {
 
   const user = await getSessionUser();
   if (!user) return apiUnauthenticated();
+  tag.userId = user.id;
 
   // Rate limit BEFORE doing any expensive work.
   const rl = await rateLimit(`build:user:${user.id}`, RL_MAX, RL_WINDOW);
@@ -254,4 +257,5 @@ export async function POST(req: NextRequest) {
       { code: 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
     );
   }
+  });
 }

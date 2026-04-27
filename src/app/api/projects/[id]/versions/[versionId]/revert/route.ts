@@ -13,6 +13,7 @@ import {
   apiFail,
   apiFromAppError,
 } from '@/lib/api-response';
+import { withObservability } from '@/lib/observability';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -26,11 +27,13 @@ function parseId(s: string): number | null {
 }
 
 export async function POST(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: { id: string; versionId: string } },
 ) {
+  return withObservability(req, async (tag) => {
   const user = await getSessionUser();
   if (!user) return apiUnauthenticated();
+  tag.userId = user.id;
 
   const projectId = parseId(params.id);
   const versionId = parseId(params.versionId);
@@ -69,4 +72,5 @@ export async function POST(
     { ok: true, html: version.html },
     { headers: rateLimitHeaders(rl) },
   );
+  });
 }

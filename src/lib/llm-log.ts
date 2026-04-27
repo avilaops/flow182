@@ -55,12 +55,17 @@ export async function listProjectLlmCalls(
   projectId: number,
   limit = 20,
 ): Promise<LlmLogRow[]> {
-  return query<LlmLogRow>(
-    `SELECT id, created_at, model, prompt_chars, response_chars, tokens, latency_ms, status, flags, error
-       FROM llm_logs
-      WHERE project_id = $1 AND user_id = $2
-      ORDER BY created_at DESC
-      LIMIT $3`,
-    [projectId, userId, Math.min(Math.max(limit, 1), 100)],
+  const cap = Math.min(Math.max(limit, 1), 100);
+  // Phase 05: 10s read-through cache (project activity feed is polled by UI).
+  const { withCache } = await import('@/lib/cache');
+  return withCache(`activity:p${projectId}:u${userId}:l${cap}`, 10, () =>
+    query<LlmLogRow>(
+      `SELECT id, created_at, model, prompt_chars, response_chars, tokens, latency_ms, status, flags, error
+         FROM llm_logs
+        WHERE project_id = $1 AND user_id = $2
+        ORDER BY created_at DESC
+        LIMIT $3`,
+      [projectId, userId, cap],
+    ),
   );
 }

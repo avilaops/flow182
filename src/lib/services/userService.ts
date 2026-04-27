@@ -7,6 +7,7 @@ import {
   type SessionUser,
 } from '@/lib/auth';
 import { ValidationError } from '@/lib/errors';
+import { withCache, cache } from '@/lib/cache';
 
 /**
  * userService.ts — Phase 03 (Services Layer)
@@ -27,13 +28,22 @@ export type UserStats = {
 };
 
 export async function getUserStats(userId: number): Promise<UserStats> {
-  const stats = await queryOne<UserStats>(
-    `SELECT
-       (SELECT COUNT(*)::int FROM projects WHERE user_id=$1) AS projects,
-       (SELECT COUNT(*)::int FROM chat_messages cm JOIN projects p ON p.id = cm.project_id WHERE p.user_id=$1) AS messages`,
-    [userId],
-  );
-  return stats ?? { projects: 0, messages: 0 };
+  // Phase 05: 30s read-through cache. Stats are fed into the dashboard and
+  // are tolerant of slight staleness.
+  return withCache(`user:${userId}:stats`, 30, async () => {
+    const stats = await queryOne<UserStats>(
+      `SELECT
+         (SELECT COUNT(*)::int FROM projects WHERE user_id=$1) AS projects,
+         (SELECT COUNT(*)::int FROM chat_messages cm JOIN projects p ON p.id = cm.project_id WHERE p.user_id=$1) AS messages`,
+      [userId],
+    );
+    return stats ?? { projects: 0, messages: 0 };
+  });
+}
+
+/** Invalidate cached stats for a user. Call after project create/delete or message append. */
+export async function invalidateUserStats(userId: number): Promise<void> {
+  await cache.del(`user:${userId}:stats`);
 }
 
 export async function getCurrentAccount(user: SessionUser): Promise<{
