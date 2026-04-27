@@ -35,6 +35,22 @@ export default function OnboardingClient() {
   const [previewLoading, setPreviewLoading] = useState(false);
   const [modular, setModular] = useState(false);
 
+  // Persist the "Modo modular (beta)" preference between sessions so users
+  // who opted into the deterministic pipeline don't have to re-check the
+  // box on every onboarding run. Wrapped in try/catch because localStorage
+  // can throw on private mode / quota / SSR edge cases.
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('flow182:onboarding:modular');
+      if (saved === '1') setModular(true);
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      localStorage.setItem('flow182:onboarding:modular', modular ? '1' : '0');
+    } catch {}
+  }, [modular]);
+
   useEffect(() => {
     fetch('/api/onboarding/schema', { cache: 'no-store' })
       .then(r => r.json())
