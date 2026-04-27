@@ -55,7 +55,7 @@ src/
       build/               Groq → HTML
       waitlist/ health/
   lib/{auth,db,groq,marketing}.ts
-  db/schema.sql
+  db/schema.sql                    (em src/db/)
 deploy/{Caddyfile, README.md}
 .github/workflows/deploy.yml      PM2 zero-downtime
 ecosystem.config.cjs               config PM2

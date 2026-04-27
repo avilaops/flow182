@@ -1,53 +1,42 @@
-You are integrating a Next.js SaaS app (Flow182) with an external AI Core platform.
+You are refactoring API and service layers in Flow182.
 
-Goal:
-Replace internal AI logic with API calls to the platform.
+GOAL:
+Create a clean separation between API routes and business logic.
 
-Instructions:
+TASKS:
 
-1. Create a new client:
-   /src/lib/platformClient.ts
+1. Refactor all API routes in:
 
-2. Implement functions:
+* src/app/api/**
 
-* runLLM(prompt)
-* queryRAG(query)
-* runMCP(tool, input)
-* getTemplates()
-* getTechnologies()
+2. Move business logic to:
 
-3. Each function must:
+* src/lib/services/*
 
-* Call the platform API
-* Send headers:
-  x-api-key
-  x-app-id
-* Handle errors and retries
+3. Ensure:
 
-4. Refactor existing code:
+* API routes ONLY handle:
 
-* Replace usage of:
-  groq.ts
-  ollama.ts
-  llm-guard.ts
+  * request validation
+  * calling services
+  * returning responses
 
-With:
-platformClient
+4. Standardize service layer:
 
-5. Keep business logic in Flow182:
+* projectService
+* userService
+* integrationService
+* llmService (currently internal, will later be replaced)
 
-* project creation
-* user flows
-* UI logic
+5. Enforce response format:
+   {
+   success: boolean,
+   data?: any,
+   error?: string
+   }
 
-6. Do NOT move:
+OUTPUT:
 
-* auth
-* projects.ts
-* github integration
-
-Output:
-
-* platformClient implementation
-* refactored services
-* diff of replaced logic
+* refactored API structure
+* new service layer
+* dependency map

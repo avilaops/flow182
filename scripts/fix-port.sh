@@ -12,7 +12,7 @@ sudo -u postgres psql -p 5433 -d flow182 -c "GRANT ALL ON SCHEMA public TO flow1
 echo --- test ---
 PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -c 'SELECT current_user;'
 echo --- schema ---
-PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -f /opt/flow182/current/db/schema.sql 2>&1 | tail -5
+PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -f /opt/flow182/current/src/db/schema.sql 2>&1 | tail -5
 echo --- pm2 reload ---
 pm2 restart flow182 --update-env >/dev/null
 sleep 4

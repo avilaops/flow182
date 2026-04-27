@@ -11,7 +11,7 @@ SQL
 echo --- test ---
 PGPASSWORD=admin123 psql -h 127.0.0.1 -U flow182 -d flow182 -c "SELECT current_user;"
 echo --- schema ---
-PGPASSWORD=admin123 psql -h 127.0.0.1 -U flow182 -d flow182 -f /opt/flow182/current/db/schema.sql 2>&1 | tail -5
+PGPASSWORD=admin123 psql -h 127.0.0.1 -U flow182 -d flow182 -f /opt/flow182/current/src/db/schema.sql 2>&1 | tail -5
 echo --- restart ---
 pm2 restart flow182 --update-env >/dev/null
 sleep 4

@@ -1,49 +1,37 @@
-You are implementing the intelligence layer of an AI platform.
+You are preparing Flow182 for integration with an external AI Core platform.
 
-Goal:
-Build RAG and MCP modules.
+GOAL:
+Replace internal AI assumptions with abstraction layer.
 
-Instructions:
+TASKS:
 
-1. RAG Module:
+1. Create abstraction layer:
+   /src/lib/aiClient.ts
 
-* Use vector embeddings
+2. Define interface:
 
-* Store in a database (Postgres or similar)
+* runLLM(prompt)
+* queryRAG(query)
+* runMCP(tool, input)
+* getTemplates()
+* getTechnologies()
 
-* Implement:
+3. IMPORTANT:
 
-  * ingestDocuments()
-  * queryRelevantContext()
+* DO NOT implement platform calls yet
+* Use mock implementations (in-memory or dummy responses)
 
-* Endpoint:
-  POST /api/rag/query
+4. Refactor system:
 
-2. MCP Module (tool execution):
+* Replace direct usage of:
+  groq.ts
+  ollama.ts
+  llm-guard.ts
 
-* Define a tool registry:
+5. Ensure all AI usage now goes through aiClient abstraction
 
-  * create_github_repo
-  * create_project
-  * send_email (mock)
+OUTPUT:
 
-* Implement:
-  runTool(toolName, input)
-
-* Endpoint:
-  POST /api/mcp/run
-
-3. Ensure:
-
-* Tools are isolated and reusable
-* RAG returns structured context
-* Logging of all operations
-
-4. No UI, only services and APIs.
-
-Output:
-
-* RAG service
-* MCP engine
-* tool registry
-* API handlers
+* aiClient abstraction layer
+* mocked implementations
+* refactored dependencies

@@ -63,7 +63,7 @@ O workflow faz:
 
 1. `npm ci && npm run build` — empacota `.next/standalone` + static + db + scripts
 2. SSH upload → `/opt/flow182/releases/<timestamp>/`
-3. Aplica `db/schema.sql` (idempotente, `CREATE IF NOT EXISTS`)
+3. Aplica `src/db/schema.sql` (idempotente, `CREATE IF NOT EXISTS`)
 4. Symlink `/opt/flow182/current` → release nova
 5. `pm2 startOrReload` — reload zero-downtime
 6. Mantém últimas 5 releases
