@@ -4,7 +4,8 @@ import { query } from '@/infra/db';
 import { getProject, saveHtml, appendMessage } from '@/modules/projects';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
 import { SYSTEM_PROMPT_BUILDER } from '@/core/ai/groq';
-import { ollamaChatCompletion, OLLAMA_MODEL, DEFAULT_MODEL_ID } from '@/core/ai/ollama';
+import { DEFAULT_MODEL_ID } from '@/core/ai/ollama';
+import { getPlatform } from '@/platform';
 import { guardOutput, type GuardFlag } from '@/core/ai/llm-guard';
 import { logLlmCall } from '@/core/ai/llm-log';
 import { getTemplate } from '@/core/builder/templates';
@@ -94,16 +95,17 @@ export async function POST(
 
   let reply: string;
   try {
-    const out = await ollamaChatCompletion({
-      model: OLLAMA_MODEL,
+    const out = await getPlatform().complete({
       messages: baseMessages,
       temperature: 0.6,
-      max_tokens: 4000,
+      maxTokens: 4000,
+      capability: 'quality',
+      task: 'projects.rebuild',
     });
     reply = out.content;
-    tokens = out.total_tokens;
+    tokens = out.totalTokens;
   } catch (err: any) {
-    console.error('[api/rebuild] Ollama failed:', err?.message || err);
+    console.error('[api/rebuild] platform.complete failed:', err?.message || err);
     await logLlmCall({
       userId: user.id, projectId: id, model: DEFAULT_MODEL_ID,
       promptChars, responseChars, tokens,

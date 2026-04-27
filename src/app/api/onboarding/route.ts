@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/modules/auth';
-import { OLLAMA_MODEL, ollamaChatCompletion } from '@/core/ai/ollama';
+import { getPlatform } from '@/platform';
 import { SYSTEM_PROMPT_BUILDER } from '@/core/ai/groq';
 import { appendMessage, createProject, saveBuilderMeta, saveHtml } from '@/modules/projects';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
@@ -146,18 +146,19 @@ export async function POST(req: NextRequest) {
     // 3) chama LLM
     let reply = '';
     try {
-      const out = await ollamaChatCompletion({
-        model: OLLAMA_MODEL,
+      const out = await getPlatform().complete({
         messages: [
           { role: 'system', content: SYSTEM_PROMPT_BUILDER },
           { role: 'user', content: userPrompt },
         ],
         temperature: 0.5,
-        max_tokens: 4000,
+        maxTokens: 4000,
+        capability: 'quality',
+        task: 'onboarding.firstApp',
       });
       reply = out.content;
-      tokens = out.total_tokens;
-      usedModel = `ollama:${OLLAMA_MODEL}`;
+      tokens = out.totalTokens;
+      usedModel = out.modelUsed;
     } catch (err: any) {
       await logLlmCall({
         userId: user.id,

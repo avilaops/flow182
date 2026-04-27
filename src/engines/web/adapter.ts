@@ -1,4 +1,4 @@
-import { OLLAMA_MODEL, ollamaChatCompletion, DEFAULT_MODEL_ID } from '@/core/ai/ollama';
+import { getPlatform } from '@/platform';
 import { buildProjectTree } from '@/core/builder/pipeline';
 import { executeAction } from '@/core/mcp';
 import { queryOne } from '@/infra/db';
@@ -32,17 +32,18 @@ export const webEngineAdapter: EngineAdapter = {
   kind: 'web',
 
   async generateProject(input: EngineGenerateInput): Promise<EngineGenerateOutput> {
-    const out = await ollamaChatCompletion({
-      model: OLLAMA_MODEL,
+    const out = await getPlatform().complete({
       messages: input.messages,
       temperature: (input.hints?.temperature as number | undefined) ?? 0.6,
-      max_tokens: (input.hints?.max_tokens as number | undefined) ?? 4000,
+      maxTokens: (input.hints?.max_tokens as number | undefined) ?? 4000,
+      capability: 'quality',
+      task: 'engine.web.generateProject',
     });
     return {
       reply: out.content,
       artifact: extractHtml(out.content),
-      model: DEFAULT_MODEL_ID,
-      tokens: out.total_tokens ?? null,
+      model: out.modelUsed,
+      tokens: out.totalTokens,
     };
   },
 
