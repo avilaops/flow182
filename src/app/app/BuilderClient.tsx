@@ -6,7 +6,7 @@ import {
   Send, Sparkles, Loader2, Code2, Eye, Download, LogOut,
   Paperclip, Palette, Plug, RefreshCw, Copy, Check,
   FolderOpen, Plus, Trash2, Pencil,
-  Globe, Lock, Share2, LayoutGrid, Database,
+  Globe, Lock, Share2, LayoutGrid, Database, History,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
 
@@ -59,7 +59,7 @@ function Inner({ user }: { user: SessionUser }) {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [currentHtml, setCurrentHtml] = useState<string>('');
-  const [tab, setTab] = useState<'preview' | 'code' | 'data'>('preview');
+  const [tab, setTab] = useState<'preview' | 'code' | 'data' | 'versions'>('preview');
   const [copied, setCopied] = useState(false);
   const [builderMeta, setBuilderMeta] = useState<{ templateId: string | null; blocks: string[]; schemaSql: string; schemaTables: Array<{ name: string; label: string; columns: Array<{ name: string; type: string }> }> } | null>(null);
   const [editingMeta, setEditingMeta] = useState(false);
@@ -71,6 +71,28 @@ function Inner({ user }: { user: SessionUser }) {
   const [registry, setRegistry] = useState<{ templates: Array<{ id: string; name: string; short: string; defaultBlocks: string[] }>; blocks: Array<{ id: string; name: string; description: string }> } | null>(null);
   const [activity, setActivity] = useState<Array<{ id: number; created_at: string; model: string | null; prompt_chars: number; response_chars: number; tokens: number | null; latency_ms: number; status: string; error: string | null }> | null>(null);
   const [activityLoading, setActivityLoading] = useState(false);
+  const [versions, setVersions] = useState<Array<{ id: number; source: 'build' | 'rebuild' | 'onboarding' | 'revert'; note: string | null; created_at: string; size: number }> | null>(null);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+  const [reverting, setReverting] = useState<number | null>(null);
+
+  const fetchVersions = useCallback(async () => {
+    if (!projectId) return;
+    setVersionsLoading(true);
+    try {
+      const r = await fetch(`/api/projects/${projectId}/versions`);
+      const j = await r.json();
+      setVersions(Array.isArray(j?.versions) ? j.versions : []);
+    } catch {
+      setVersions([]);
+    } finally {
+      setVersionsLoading(false);
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    if (tab !== 'versions' || !projectId) return;
+    fetchVersions();
+  }, [tab, projectId, fetchVersions]);
 
   useEffect(() => {
     if (tab !== 'data' || !projectId) return;
@@ -575,6 +597,12 @@ function Inner({ user }: { user: SessionUser }) {
                 className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${tab === 'data' ? 'bg-white text-black' : 'text-white/70'}`}
               ><Database className="h-3.5 w-3.5" /> Modelo de dados</button>
             )}
+            {projectId && (
+              <button
+                onClick={() => setTab('versions')}
+                className={`flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold transition ${tab === 'versions' ? 'bg-white text-black' : 'text-white/70'}`}
+              ><History className="h-3.5 w-3.5" /> Versões</button>
+            )}
           </div>
           <div className="flex items-center gap-2">
             <button
@@ -597,7 +625,75 @@ function Inner({ user }: { user: SessionUser }) {
         </header>
 
         <div className="flex-1 bg-black/40 p-4">
-          {tab === 'data' ? (
+          {tab === 'versions' ? (
+            <div className="flex h-full flex-col gap-3 overflow-auto">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="text-sm font-semibold text-white">Histórico de gerações</div>
+                  <div className="text-xs text-white/50">Cada build/rebuild/revert cria uma versão imutável.</div>
+                </div>
+                <button
+                  onClick={fetchVersions}
+                  disabled={versionsLoading || !projectId}
+                  className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10 disabled:opacity-50"
+                ><RefreshCw className={`h-3 w-3 ${versionsLoading ? 'animate-spin' : ''}`} /> Atualizar</button>
+              </div>
+              {versionsLoading && versions === null ? (
+                <div className="text-xs text-white/40">Carregando…</div>
+              ) : !versions || versions.length === 0 ? (
+                <div className="rounded-xl border border-white/10 bg-flow-panel p-6 text-center text-xs text-white/40">
+                  Nenhuma versão registrada ainda. Gere o app para começar o histórico.
+                </div>
+              ) : (
+                <ul className="divide-y divide-white/5 rounded-xl border border-white/10 bg-flow-panel">
+                  {versions.map((v) => {
+                    const badgeColor = v.source === 'build'
+                      ? 'bg-blue-500/15 text-blue-300 border-blue-500/30'
+                      : v.source === 'rebuild'
+                      ? 'bg-orange-500/15 text-orange-300 border-orange-500/30'
+                      : v.source === 'onboarding'
+                      ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+                      : 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+                    const sizeKb = (v.size / 1024).toFixed(1);
+                    return (
+                      <li key={v.id} className="flex items-center gap-3 px-4 py-2.5 text-xs">
+                        <span className="w-10 shrink-0 font-mono text-white/40">#{v.id}</span>
+                        <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${badgeColor}`}>
+                          {v.source}
+                        </span>
+                        <span className="w-44 shrink-0 text-white/60">{new Date(v.created_at).toLocaleString('pt-BR')}</span>
+                        <span className="flex-1 truncate text-white/40">
+                          {v.note || `${v.size.toLocaleString('pt-BR')} chars · ${sizeKb} KB`}
+                        </span>
+                        <button
+                          disabled={reverting !== null || !projectId}
+                          onClick={async () => {
+                            if (!projectId) return;
+                            if (!confirm(`Restaurar versão #${v.id}? O HTML atual será sobrescrito (mas salvo como nova versão).`)) return;
+                            setReverting(v.id);
+                            try {
+                              const res = await fetch(`/api/projects/${projectId}/versions/${v.id}/revert`, { method: 'POST' });
+                              const j = await res.json().catch(() => ({}));
+                              if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`);
+                              if (typeof j.html === 'string') setCurrentHtml(j.html);
+                              setMessages((m) => [...m, { role: 'assistant', content: `↩️ Revertido para versão #${v.id}.` }]);
+                              setTab('preview');
+                              fetchVersions();
+                            } catch (err: any) {
+                              alert(err?.message || 'Erro ao restaurar');
+                            } finally {
+                              setReverting(null);
+                            }
+                          }}
+                          className="shrink-0 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] text-white/80 hover:bg-white/10 disabled:opacity-40"
+                        >{reverting === v.id ? 'Restaurando…' : 'Restaurar'}</button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          ) : tab === 'data' ? (
             builderMeta ? (
               <div className="flex h-full flex-col gap-3 overflow-auto">
                 {editingMeta ? (
