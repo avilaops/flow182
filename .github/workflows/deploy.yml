@@ -1,4 +1,4 @@
-name: Deploy Flow 182
+﻿name: Deploy Flow 182
 
 on:
   push:
@@ -24,7 +24,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           # Build-time env so server route modules that touch JWT/DB don't throw
           # during Next.js page-data collection. Real runtime values are set on
-          # the server via /opt/avx/shared/.env.
+          # the server via /opt/flow182/shared/.env.
           # NOTE: do NOT set NODE_ENV=production here — npm ci would skip
           # devDependencies and break the build (missing tsconfig paths/types).
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -67,15 +67,15 @@ jobs:
           OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
         run: |
           # Build a managed .env containing ONLY keys this workflow controls.
-          # The deploy step merges this into /opt/avx/shared/.env so any
+          # The deploy step merges this into /opt/flow182/shared/.env so any
           # extra keys set manually on the server are preserved.
-          cat > avx.env <<'EOF'
+          cat > flow182.env <<'EOF'
           NODE_ENV=production
           PORT=3182
           HOSTNAME=0.0.0.0
-          NEXT_PUBLIC_APP_URL=https://avx.avilaops.com
+          NEXT_PUBLIC_APP_URL=https://flow182.avilaops.com
           EOF
-          append() { [ -n "$2" ] && printf '%s=%s\n' "$1" "$2" >> avx.env || true; }
+          append() { [ -n "$2" ] && printf '%s=%s\n' "$1" "$2" >> flow182.env || true; }
           append DATABASE_URL           "$DATABASE_URL"
           append GROQ_API_KEY           "$GROQ_API_KEY"
           append JWT_SECRET             "$JWT_SECRET"
@@ -91,9 +91,9 @@ jobs:
         run: |
           REL=$(date +%Y%m%d-%H%M%S)
           echo "REL=$REL" >> $GITHUB_ENV
-          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/avx/releases/$REL /opt/avx/shared /var/log/avx"
-          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avx/releases/$REL/
-          scp -i ~/.ssh/id_ed25519 avx.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avx/shared/.env.new
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/flow182/releases/$REL /opt/flow182/shared /var/log/flow182"
+          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/releases/$REL/
+          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/shared/.env.new
 
       - name: Activate release
         env:
@@ -105,40 +105,40 @@ jobs:
           set -e
           # Merge workflow-managed keys into the existing shared/.env so that
           # any keys present only on the server (e.g. set manually) are kept.
-          if [ -f /opt/avx/shared/.env ]; then
-            cp /opt/avx/shared/.env /opt/avx/shared/.env.bak
+          if [ -f /opt/flow182/shared/.env ]; then
+            cp /opt/flow182/shared/.env /opt/flow182/shared/.env.bak
             awk -F= 'NR==FNR{ if ($0 ~ /^[A-Z]/) { split($0,p,"="); a[p[1]]=$0 } ; next }
                      /^[A-Z][A-Z0-9_]*=/{ split($0,p,"="); if (p[1] in a) { print a[p[1]]; delete a[p[1]]; next } }
                      { print }
                      END{ for (k in a) print a[k] }' \
-                     /opt/avx/shared/.env.new /opt/avx/shared/.env.bak \
-                     > /opt/avx/shared/.env.merged
-            mv -f /opt/avx/shared/.env.merged /opt/avx/shared/.env
-            rm -f /opt/avx/shared/.env.new /opt/avx/shared/.env.bak
+                     /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak \
+                     > /opt/flow182/shared/.env.merged
+            mv -f /opt/flow182/shared/.env.merged /opt/flow182/shared/.env
+            rm -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak
           else
-            mv -f /opt/avx/shared/.env.new /opt/avx/shared/.env
+            mv -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env
           fi
-          chmod 600 /opt/avx/shared/.env
+          chmod 600 /opt/flow182/shared/.env
 
-          cd "/opt/avx/releases/$REL"
+          cd "/opt/flow182/releases/$REL"
           tar -xzf release.tar.gz
           rm release.tar.gz
-          ln -sf /opt/avx/shared/.env "/opt/avx/releases/$REL/.env"
+          ln -sf /opt/flow182/shared/.env "/opt/flow182/releases/$REL/.env"
 
           if [ -n "$PG_SUPERPASSWORD" ]; then
             export PGPASSWORD="$PG_SUPERPASSWORD"
-            psql -U postgres -h 127.0.0.1 -d avx -f db/schema.sql || true
+            psql -U postgres -h 127.0.0.1 -d flow182 -f db/schema.sql || true
             unset PGPASSWORD
           fi
 
           command -v pm2 >/dev/null || npm install -g pm2
 
-          ln -sfn "/opt/avx/releases/$REL" /opt/avx/current
-          cd /opt/avx/current
+          ln -sfn "/opt/flow182/releases/$REL" /opt/flow182/current
+          cd /opt/flow182/current
           pm2 startOrReload ecosystem.config.cjs --update-env
           pm2 save
 
-          cd /opt/avx/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          cd /opt/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
           REMOTE
 
       - name: Cloudflare DNS (idempotent)
@@ -149,9 +149,9 @@ jobs:
         run: |
           if [ -z "$CF_TOKEN" ]; then echo "no CF token, skip"; exit 0; fi
           EXISTING=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
-            "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records?name=avx.avilaops.com&type=A" \
+            "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records?name=flow182.avilaops.com&type=A" \
             | grep -oE '"id":"[a-f0-9]+"' | head -1 | cut -d'"' -f4)
-          DATA="{\"type\":\"A\",\"name\":\"avx\",\"content\":\"$IP\",\"ttl\":1,\"proxied\":true}"
+          DATA="{\"type\":\"A\",\"name\":\"flow182\",\"content\":\"$IP\",\"ttl\":1,\"proxied\":true}"
           if [ -n "$EXISTING" ]; then
             curl -sS -X PUT "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records/$EXISTING" \
               -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$DATA"

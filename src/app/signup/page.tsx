@@ -24,6 +24,8 @@ function Form() {
   const router = useRouter();
   const sp = useSearchParams();
   const initialPrompt = sp.get('prompt') || '';
+  const planParam = sp.get('plan');
+  const checkoutFlag = sp.get('checkout');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -55,6 +57,11 @@ function Form() {
         setLoading(false);
         return;
       }
+      // One-click upgrade flow: pricing → signup → Stripe checkout
+      if (checkoutFlag === '1' && planParam && ['pro', 'business'].includes(planParam)) {
+        window.location.href = `/api/billing/checkout?plan=${encodeURIComponent(planParam)}`;
+        return;
+      }
       const target = initialPrompt
         ? `/app?prompt=${encodeURIComponent(initialPrompt)}`
         : '/dashboard';
@@ -67,6 +74,11 @@ function Form() {
 
   return (
     <form onSubmit={submit} className="space-y-3" noValidate>
+      {checkoutFlag === '1' && planParam && (
+        <div className="rounded-lg border border-flow-pink/30 bg-flow-pink/10 px-3 py-2 text-xs text-flow-pink">
+          Você está assinando o plano <strong className="capitalize">{planParam}</strong> · 7 dias grátis após criar a conta.
+        </div>
+      )}
       <input
         className="input"
         placeholder="Seu nome"

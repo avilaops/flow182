@@ -1,6 +1,6 @@
 // Load env vars from shared file (PM2's env_file is unreliable across versions)
 const fs = require('fs');
-const envPath = '/opt/avx/shared/.env';
+const envPath = '/opt/flow182/shared/.env';
 const env = {};
 try {
   for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
@@ -17,15 +17,15 @@ try {
 module.exports = {
   apps: [
     {
-      name: 'avx',
+      name: 'flow182',
       script: 'server.js',
-      cwd: '/opt/avx/current',
+      cwd: '/opt/flow182/current',
       instances: 1,
       exec_mode: 'fork',
       env,
       max_memory_restart: '512M',
-      out_file: '/var/log/avx/out.log',
-      error_file: '/var/log/avx/err.log',
+      out_file: '/var/log/flow182/out.log',
+      error_file: '/var/log/flow182/err.log',
       merge_logs: true,
       time: true,
     },

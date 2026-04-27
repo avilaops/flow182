@@ -88,7 +88,15 @@ export default async function PricingPage() {
                   </button>
                 ) : (
                   <Link
-                    href={user ? `/settings?upgrade=${plan.id}` : `/signup?plan=${plan.id}`}
+                    href={
+                      plan.id === 'free'
+                        ? user
+                          ? '/dashboard'
+                          : '/signup'
+                        : user
+                          ? `/api/billing/checkout?plan=${plan.id}`
+                          : `/signup?plan=${plan.id}&checkout=1`
+                    }
                     className={`w-full rounded-full py-2.5 text-center text-sm font-semibold transition ${
                       plan.popular
                         ? 'bg-gradient-to-r from-flow-pink to-flow-orange hover:opacity-90'
