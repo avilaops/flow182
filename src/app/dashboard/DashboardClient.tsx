@@ -448,9 +448,71 @@ function DashboardClientInner({
     router.push('/');
   };
 
+  // Drag-and-drop import. Dragging a .json file anywhere over the dashboard
+  // surfaces a full-screen overlay; dropping it pipes the file through the
+  // same importFromFile() handler used by the toolbar Upload button, so the
+  // /api/projects/import contract (single project or bundle) is unchanged.
+  const [dragOver, setDragOver] = useState(false);
+  const dragDepthRef = useRef(0);
+  const isFileDrag = (e: React.DragEvent) => {
+    const t = e.dataTransfer?.types;
+    if (!t) return false;
+    // DataTransferItemList exposes 'Files' when files are being dragged
+    // from the OS; in some browsers types is a DOMStringList.
+    for (let i = 0; i < t.length; i++) {
+      if (t[i] === 'Files') return true;
+    }
+    return false;
+  };
+  const onDragEnter = (e: React.DragEvent) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    dragDepthRef.current += 1;
+    setDragOver(true);
+  };
+  const onDragOver = (e: React.DragEvent) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
+  };
+  const onDragLeave = (e: React.DragEvent) => {
+    if (!isFileDrag(e)) return;
+    dragDepthRef.current = Math.max(0, dragDepthRef.current - 1);
+    if (dragDepthRef.current === 0) setDragOver(false);
+  };
+  const onDrop = async (e: React.DragEvent) => {
+    if (!isFileDrag(e)) return;
+    e.preventDefault();
+    dragDepthRef.current = 0;
+    setDragOver(false);
+    const files = Array.from(e.dataTransfer?.files ?? []);
+    if (!files.length) return;
+    const json = files.find((f) => /\.json$/i.test(f.name) || f.type === 'application/json');
+    if (!json) {
+      toastError('Arraste um arquivo .json exportado do Flow 182.');
+      return;
+    }
+    await importFromFile(json);
+  };
+
   return (
-    <div className="min-h-screen bg-flow-bg text-white">
+    <div
+      className="min-h-screen bg-flow-bg text-white"
+      onDragEnter={onDragEnter}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+    >
       <div className="aurora pointer-events-none fixed inset-0 -z-10 opacity-50" />
+      {dragOver && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-flow-bg/80 backdrop-blur-sm">
+          <div className="rounded-3xl border-2 border-dashed border-flow-pink/60 bg-white/5 px-10 py-8 text-center">
+            <Upload className="mx-auto mb-3 h-8 w-8 text-flow-pink" />
+            <p className="text-lg font-semibold">Solte para importar</p>
+            <p className="mt-1 text-sm text-white/60">.json do Flow 182 (projeto ou bundle)</p>
+          </div>
+        </div>
+      )}
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-flow-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
