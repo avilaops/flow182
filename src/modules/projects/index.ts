@@ -405,6 +405,50 @@ export type ProjectImportInput = {
 const IMPORT_MAX_FILES = 50;
 const IMPORT_MAX_FILE_BYTES = 512 * 1024; // 512 KB per file
 const IMPORT_MAX_PATH_LEN = 200;
+const IMPORT_BUNDLE_MAX_PROJECTS = 50;
+
+/**
+ * Bundle import — inverse of getManyProjectsExport. Iterates the
+ * `projects` array of a flow182.projects.bundle envelope and imports
+ * each one through the existing importProject(). Per-item errors are
+ * collected and returned alongside successes, so a single bad project
+ * doesn't abort the whole batch.
+ */
+export type ProjectBundleImportInput = {
+  format?: string;
+  version?: number;
+  projects?: unknown;
+};
+
+export type ProjectBundleImportResult = {
+  imported: Project[];
+  errors: Array<{ index: number; error: string }>;
+};
+
+export async function importProjectBundle(
+  userId: number,
+  input: ProjectBundleImportInput
+): Promise<ProjectBundleImportResult> {
+  if (!input || typeof input !== 'object') throw new Error('invalid payload');
+  if (input.format !== 'flow182.projects.bundle') throw new Error('unsupported format');
+  if (input.version !== 1) throw new Error('unsupported version');
+  const arr = Array.isArray(input.projects) ? input.projects : null;
+  if (!arr) throw new Error('missing projects[]');
+  if (arr.length === 0) throw new Error('empty bundle');
+  if (arr.length > IMPORT_BUNDLE_MAX_PROJECTS) throw new Error('too many projects');
+
+  const imported: Project[] = [];
+  const errors: Array<{ index: number; error: string }> = [];
+  for (let i = 0; i < arr.length; i++) {
+    try {
+      const p = await importProject(userId, arr[i] as ProjectImportInput);
+      imported.push(p);
+    } catch (e) {
+      errors.push({ index: i, error: e instanceof Error ? e.message : 'import failed' });
+    }
+  }
+  return { imported, errors };
+}
 
 export async function importProject(
   userId: number,

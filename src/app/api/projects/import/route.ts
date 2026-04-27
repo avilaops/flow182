@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/modules/auth';
-import { importProject } from '@/modules/projects';
+import { importProject, importProjectBundle } from '@/modules/projects';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
@@ -33,7 +33,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'invalid json' }, { status: 400 });
   }
 
+  // Detect single-project export vs bundle by the format discriminator.
+  const fmt =
+    raw && typeof raw === 'object' ? (raw as { format?: unknown }).format : null;
+
   try {
+    if (fmt === 'flow182.projects.bundle') {
+      const result = await importProjectBundle(
+        user.id,
+        raw as Parameters<typeof importProjectBundle>[1]
+      );
+      return NextResponse.json(result, { headers: rateLimitHeaders(rl) });
+    }
     const project = await importProject(user.id, raw as Parameters<typeof importProject>[1]);
     return NextResponse.json({ project }, { headers: rateLimitHeaders(rl) });
   } catch (e) {

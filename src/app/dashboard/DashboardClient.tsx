@@ -111,6 +111,22 @@ export default function DashboardClient({
       return;
     }
     const j = await r.json().catch(() => ({}));
+    // Two response shapes:
+    //   { project }              ← single flow182.project
+    //   { imported, errors }     ← flow182.projects.bundle
+    if (Array.isArray(j.imported)) {
+      const newOnes = j.imported as Project[];
+      if (newOnes.length && viewMode !== 'archived') {
+        setProjects((ps) => [...newOnes, ...ps]);
+      }
+      const errCount = Array.isArray(j.errors) ? j.errors.length : 0;
+      if (errCount > 0) {
+        alert(`Importados ${newOnes.length}, ${errCount} com erro.`);
+      } else if (viewMode === 'archived') {
+        alert(`${newOnes.length} projeto${newOnes.length === 1 ? '' : 's'} importado${newOnes.length === 1 ? '' : 's'}. Volte para "Ativos" para ver.`);
+      }
+      return;
+    }
     if (j.project) {
       // New project always lands as active (is_public=false), so only show
       // it inline if we are in the active view; otherwise nudge the user.
