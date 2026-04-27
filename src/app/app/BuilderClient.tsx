@@ -424,6 +424,15 @@ function Inner({ user }: { user: SessionUser }) {
                   {linkCopied ? <Check className="h-3 w-3 text-green-400" /> : <Share2 className="h-3 w-3" />}
                 </button>
               )}
+              {projectId && (
+                <button
+                  onClick={() => { window.location.href = `/api/projects/${projectId}/export`; }}
+                  title="Baixar ZIP"
+                  className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] font-semibold text-white/70 hover:bg-white/10"
+                >
+                  <Download className="h-3 w-3" /> Baixar ZIP
+                </button>
+              )}
             </div>
           </div>
         )}

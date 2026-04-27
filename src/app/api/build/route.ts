@@ -216,7 +216,7 @@ export async function POST(req: NextRequest) {
 
     await appendMessage(projectId, 'assistant', reply, tokens ?? undefined);
     if (html) {
-      await saveHtml(projectId, html);
+      await saveHtml(projectId, html, 'build');
       const proj = await getProject(user.id, projectId);
       if (proj && (proj.name === 'Novo App' || !proj.name)) {
         const refined = deriveProjectName(lastUser.content);

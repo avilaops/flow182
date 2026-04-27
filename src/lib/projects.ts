@@ -153,7 +153,27 @@ export async function getLatestHtml(projectId: number): Promise<string | null> {
   return row?.content || null;
 }
 
-export async function saveHtml(projectId: number, html: string): Promise<void> {
+export type VersionSource = 'build' | 'rebuild' | 'onboarding' | 'revert';
+
+export type ProjectVersionMeta = {
+  id: number;
+  source: VersionSource;
+  note: string | null;
+  created_at: string;
+  size: number;
+};
+
+/**
+ * Persists the current HTML for a project AND records an immutable version
+ * row in `project_versions`. `source` documents what triggered the save and
+ * is used by the UI to color-code the timeline.
+ */
+export async function saveHtml(
+  projectId: number,
+  html: string,
+  source: VersionSource = 'build',
+  note?: string
+): Promise<void> {
   await query(
     `INSERT INTO project_files (project_id, path, content, language)
      VALUES ($1, 'index.html', $2, 'html')
@@ -162,6 +182,55 @@ export async function saveHtml(projectId: number, html: string): Promise<void> {
     [projectId, html]
   );
   await query(`UPDATE projects SET updated_at = NOW() WHERE id = $1`, [projectId]);
+  await recordVersion(projectId, html, source, note);
+}
+
+export async function recordVersion(
+  projectId: number,
+  html: string,
+  source: VersionSource,
+  note?: string
+): Promise<{ id: number; created_at: string }> {
+  const row = await queryOne<{ id: number; created_at: string }>(
+    `INSERT INTO project_versions (project_id, html, source, note)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, created_at`,
+    [projectId, html, source, note ?? null]
+  );
+  if (!row) throw new Error('Failed to record version');
+  return row;
+}
+
+export async function listProjectVersions(
+  userId: number,
+  projectId: number,
+  limit = 30
+): Promise<ProjectVersionMeta[] | null> {
+  const owned = await getProject(userId, projectId);
+  if (!owned) return null;
+  return query<ProjectVersionMeta>(
+    `SELECT id, source, note, created_at, length(html) AS size
+       FROM project_versions
+      WHERE project_id = $1
+      ORDER BY created_at DESC
+      LIMIT $2`,
+    [projectId, limit]
+  );
+}
+
+export async function getProjectVersion(
+  userId: number,
+  projectId: number,
+  versionId: number
+): Promise<{ id: number; html: string; source: VersionSource; note: string | null; created_at: string } | null> {
+  const owned = await getProject(userId, projectId);
+  if (!owned) return null;
+  return queryOne(
+    `SELECT id, html, source, note, created_at
+       FROM project_versions
+      WHERE id = $1 AND project_id = $2`,
+    [versionId, projectId]
+  );
 }
 
 export async function touchProject(projectId: number): Promise<void> {

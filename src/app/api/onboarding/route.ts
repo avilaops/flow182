@@ -127,7 +127,7 @@ export async function POST(req: NextRequest) {
     const html = extractHtml(reply);
 
     await appendMessage(projectId, 'assistant', reply, tokens ?? undefined);
-    if (html) await saveHtml(projectId, html);
+    if (html) await saveHtml(projectId, html, 'onboarding');
 
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 

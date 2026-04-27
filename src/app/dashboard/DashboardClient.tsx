@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
-  LayoutGrid, Database,
+  LayoutGrid, Database, Download,
 } from 'lucide-react';
 import type { SessionUser } from '@/lib/auth';
 
@@ -230,6 +230,13 @@ export default function DashboardClient({
                       title="Duplicar"
                     >
                       <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => window.open(`/api/projects/${p.id}/export`, '_blank')}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-cf-orange group-hover:opacity-100"
+                      title="Baixar ZIP"
+                    >
+                      <Download className="h-3.5 w-3.5" />
                     </button>
                     <button
                       onClick={() => remove(p.id)}

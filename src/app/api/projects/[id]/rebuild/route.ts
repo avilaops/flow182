@@ -124,7 +124,7 @@ export async function POST(
 
   const html = extractHtml(reply);
   await appendMessage(id, 'assistant', reply, tokens ?? undefined);
-  if (html) await saveHtml(id, html);
+  if (html) await saveHtml(id, html, 'rebuild');
 
   await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
