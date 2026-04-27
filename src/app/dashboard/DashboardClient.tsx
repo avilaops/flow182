@@ -7,7 +7,7 @@ import {
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
   Archive, ArchiveRestore, Square, CheckSquare, X as XIcon,
-  Download, Upload,
+  Download, Upload, Pencil,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -266,6 +266,38 @@ export default function DashboardClient({
       }
     } finally {
       setBulkBusy(false);
+    }
+  };
+
+  const [renamingId, setRenamingId] = useState<number | null>(null);
+  const [renameValue, setRenameValue] = useState('');
+  const startRename = (p: Project) => {
+    setRenamingId(p.id);
+    setRenameValue(p.name);
+  };
+  const cancelRename = () => {
+    setRenamingId(null);
+    setRenameValue('');
+  };
+  const commitRename = async (p: Project) => {
+    const next = renameValue.trim().slice(0, 120);
+    setRenamingId(null);
+    if (!next || next === p.name) return;
+    // Optimistic update; revert on failure.
+    setProjects((ps) =>
+      ps.map((x) => (x.id === p.id ? { ...x, name: next } : x)),
+    );
+    const r = await fetch(`/api/projects/${p.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ name: next }),
+    });
+    if (!r.ok) {
+      setProjects((ps) =>
+        ps.map((x) => (x.id === p.id ? { ...x, name: p.name } : x)),
+      );
+      const j = await r.json().catch(() => ({}));
+      alert(`Falha ao renomear${j.error ? `: ${j.error}` : ''}`);
     }
   };
 
@@ -545,6 +577,13 @@ export default function DashboardClient({
                       <Download className="h-3.5 w-3.5" />
                     </a>
                     <button
+                      onClick={() => startRename(p)}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-flow-pink group-hover:opacity-100"
+                      title="Renomear"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button
                       onClick={() => toggleArchive(p.id, viewMode !== 'archived')}
                       className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-flow-purple group-hover:opacity-100"
                       title={viewMode === 'archived' ? 'Desarquivar' : 'Arquivar'}
@@ -565,7 +604,30 @@ export default function DashboardClient({
                   </div>
                 </div>
                 <Link href={`/app?project=${p.id}`} className="flex-1">
-                  <h3 className="mb-1 line-clamp-1 font-semibold">{p.name}</h3>
+                  {renamingId === p.id ? (
+                    <input
+                      type="text"
+                      autoFocus
+                      value={renameValue}
+                      onChange={(e) => setRenameValue(e.target.value)}
+                      onClick={(e) => e.preventDefault()}
+                      onBlur={() => commitRename(p)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault();
+                          (e.currentTarget as HTMLInputElement).blur();
+                        } else if (e.key === 'Escape') {
+                          e.preventDefault();
+                          cancelRename();
+                        }
+                      }}
+                      maxLength={120}
+                      placeholder="Nome do app"
+                      className="mb-1 w-full rounded border border-white/20 bg-white/5 px-2 py-0.5 font-semibold text-white outline-none focus:border-flow-pink"
+                    />
+                  ) : (
+                    <h3 className="mb-1 line-clamp-1 font-semibold">{p.name}</h3>
+                  )}
                   {p.description && (
                     <p className="line-clamp-2 text-xs text-white/50">{p.description}</p>
                   )}
