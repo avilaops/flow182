@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
@@ -86,6 +86,7 @@ function DashboardClientInner({
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   // Reflect search/filter/sort into the URL (debounced for the search
   // box so we don't push on every keystroke). Keeps unrelated query
@@ -357,6 +358,15 @@ function DashboardClientInner({
         return;
       }
       if (isTyping(e.target)) return;
+      if (e.key === '/') {
+        const el = searchInputRef.current;
+        if (el) {
+          e.preventDefault();
+          el.focus();
+          el.select();
+        }
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
         if (filtered.length === 0) return;
         e.preventDefault();
@@ -559,10 +569,11 @@ function DashboardClientInner({
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-white/40" />
               <input
+                ref={searchInputRef}
                 aria-label="Buscar apps"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar apps..."
+                placeholder="Buscar apps... (atalho: /)"
                 className="w-full rounded-2xl border border-white/10 bg-white/5 py-2.5 pl-10 pr-3 text-sm outline-none placeholder:text-white/40 focus:border-white/20"
               />
             </div>
