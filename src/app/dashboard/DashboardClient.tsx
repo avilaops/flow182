@@ -5,9 +5,15 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
-  LayoutGrid, Database,
+  LayoutGrid, Database, AlertTriangle, Zap,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
+
+const PLAN_CREDITS_TOTAL: Record<string, number> = {
+  free: 50,
+  pro: 1000,
+  business: 5000,
+};
 
 const TEMPLATE_LABELS: Record<string, string> = {
   saas: 'SaaS',
@@ -95,10 +101,10 @@ export default function DashboardClient({
           </Link>
           <nav className="flex items-center gap-2 text-sm">
             <Link
-              href="/pricing"
+              href="/dashboard/billing"
               className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-white/70 hover:bg-white/5 hover:text-white sm:flex"
             >
-              <CreditCard className="h-4 w-4" /> Planos
+              <CreditCard className="h-4 w-4" /> Cobrança
             </Link>
             <Link
               href="/settings"
@@ -121,6 +127,7 @@ export default function DashboardClient({
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
+        <CreditNudge user={user} />
         <div className="mb-10 flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <h1 className="text-3xl font-bold">
@@ -288,6 +295,63 @@ function EmptyState() {
       </p>
       <Link href="/onboarding" className="btn-primary inline-flex items-center gap-2">
         <Sparkles className="h-4 w-4" /> Criar agora
+      </Link>
+    </div>
+  );
+}
+
+function CreditNudge({ user }: { user: SessionUser }) {
+  const total = PLAN_CREDITS_TOTAL[user.plan] ?? 50;
+  const remaining = Math.max(0, user.credits ?? 0);
+  const percentRemaining = total > 0 ? (remaining / total) * 100 : 0;
+
+  if (percentRemaining > 20) return null;
+
+  const exhausted = remaining <= 0;
+  const planLabel = user.plan === 'free' ? 'Free' : user.plan === 'pro' ? 'Pro' : 'Business';
+
+  if (exhausted) {
+    return (
+      <div className="mb-6 flex flex-col items-start gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3">
+          <AlertTriangle className="mt-0.5 h-5 w-5 flex-shrink-0 text-red-400" />
+          <div>
+            <p className="font-semibold text-red-200">Créditos esgotados</p>
+            <p className="text-sm text-red-200/80">
+              Você usou todas as {total} mensagens IA do plano {planLabel} este ciclo.
+              Faça upgrade para continuar gerando apps.
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/dashboard/billing"
+          className="inline-flex items-center gap-2 rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white hover:bg-red-600"
+        >
+          Fazer upgrade <ArrowRight className="h-4 w-4" />
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mb-6 flex flex-col items-start gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex items-start gap-3">
+        <Zap className="mt-0.5 h-5 w-5 flex-shrink-0 text-amber-400" />
+        <div>
+          <p className="font-semibold text-amber-200">
+            {remaining} {remaining === 1 ? 'mensagem restante' : 'mensagens restantes'}
+          </p>
+          <p className="text-sm text-amber-200/80">
+            Você está no final do ciclo do plano {planLabel}. Considere fazer upgrade
+            para não interromper seus builds.
+          </p>
+        </div>
+      </div>
+      <Link
+        href="/dashboard/billing"
+        className="inline-flex items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/20 px-4 py-2 text-sm font-medium text-amber-100 hover:bg-amber-500/30"
+      >
+        Ver planos <ArrowRight className="h-4 w-4" />
       </Link>
     </div>
   );

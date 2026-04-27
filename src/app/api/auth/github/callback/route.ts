@@ -6,6 +6,7 @@ import { cookies } from 'next/headers';
 import { query, queryOne } from '@/infra/db';
 import { createSession } from '@/modules/auth';
 import { exchangeCodeForToken, fetchViewer } from '@/modules/integrations/github';
+import { trackEvent } from '@/modules/analytics';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -98,6 +99,10 @@ export async function GET(req: NextRequest) {
     }
 
     await createSession(user.id);
+    trackEvent(isNew ? 'signup_github' : 'signin_github', {
+      userId: user.id,
+      props: { github_login: viewer.login },
+    });
 
     const dest = new URL(next.startsWith('/') ? next : '/dashboard', req.url);
     if (isNew) dest.searchParams.set('welcome', '1');

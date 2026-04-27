@@ -3,6 +3,7 @@ import { query, queryOne } from '@/infra/db';
 import { hashPassword, createSession } from '@/modules/auth';
 import { normalizeEmail, isValidEmail, isValidPassword, sanitizeName } from '@/infra/validation';
 import { rateLimit, rateLimitHeaders, getClientIp } from '@/infra/rate-limit';
+import { trackEvent } from '@/modules/analytics';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ export async function POST(req: NextRequest) {
       [email, name, hash]
     );
     await createSession(user.id);
+    trackEvent('signup', { userId: user.id, props: { method: 'password' } });
     return NextResponse.json({ ok: true });
   } catch (e: any) {
     console.error('[auth/signup]', e);

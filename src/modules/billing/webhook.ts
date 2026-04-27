@@ -2,6 +2,7 @@ import 'server-only';
 import { query, queryOne } from '@/infra/db';
 import { planFromPriceId, PLAN_CREDITS } from './plans';
 import { getStripe } from './stripe';
+import { trackEvent } from '@/modules/analytics';
 
 /**
  * Idempotent Stripe event handler.
@@ -70,6 +71,10 @@ export async function handleStripeEvent(event: any): Promise<void> {
         [plan, status, renews, trialEnds, subscription.id, credits, user.id]
       );
       await setUserOnEvent();
+      trackEvent('plan_upgraded', {
+        userId: user.id,
+        props: { plan, status, trial: !!trialEnds, eventType: event.type },
+      });
       break;
     }
 
@@ -87,6 +92,7 @@ export async function handleStripeEvent(event: any): Promise<void> {
         [user.id]
       );
       await setUserOnEvent();
+      trackEvent('plan_canceled', { userId: user.id });
       break;
     }
 
@@ -96,6 +102,7 @@ export async function handleStripeEvent(event: any): Promise<void> {
         [user.id]
       );
       await setUserOnEvent();
+      trackEvent('payment_failed', { userId: user.id });
       break;
     }
 

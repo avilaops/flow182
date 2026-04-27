@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/modules/auth';
 import { createCheckoutSession } from '@/modules/billing';
+import { trackEvent } from '@/modules/analytics';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -27,6 +28,7 @@ async function handle(req: NextRequest) {
       name: (user as any).name ?? null,
       plan: planRaw,
     });
+    trackEvent('checkout_started', { userId: user.id, props: { plan: planRaw } });
     return NextResponse.redirect(url, { status: 303 });
   } catch (e: any) {
     console.error('[billing/checkout]', e?.message || e);

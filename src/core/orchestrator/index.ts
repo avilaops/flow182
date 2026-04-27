@@ -27,6 +27,8 @@ import {
   saveHtml,
   updateProject,
 } from '@/modules/projects';
+import { trackEvent } from '@/modules/analytics';
+import { PLAN_CREDITS } from '@/modules/billing/plans';
 
 import { query } from '@/infra/db';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
@@ -87,6 +89,7 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
 
   const rl = await rateLimit(`build:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
+    trackEvent('build_rate_limited', { userId: user.id, props: { resetIn: rl.resetIn } });
     await logLlmCall({
       userId: user.id, projectId: null, model: null,
       promptChars: 0, responseChars: 0, tokens: null,
@@ -101,8 +104,11 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
   }
 
   if (user.credits <= 0) {
+    trackEvent('credits_exhausted', { userId: user.id, props: { plan: user.plan } });
     return NextResponse.json({ error: 'Créditos esgotados. Faça upgrade.' }, { status: 402 });
   }
+
+  trackEvent('build_started', { userId: user.id, props: { plan: user.plan } });
 
   try {
     const body = await req.json().catch(() => ({}));
@@ -266,6 +272,20 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
 
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
+    // Funnel: low-credit warning at 80% used (one event per crossing)
+    const planTotal = PLAN_CREDITS[user.plan] ?? 50;
+    const remainingAfter = Math.max(0, (user.credits ?? 0) - 1);
+    const beforePct = ((user.credits ?? 0) / planTotal) * 100;
+    const afterPct = (remainingAfter / planTotal) * 100;
+    if (beforePct > 20 && afterPct <= 20 && remainingAfter > 0) {
+      trackEvent('credits_low', { userId: user.id, props: { plan: user.plan, remaining: remainingAfter } });
+    }
+
+    trackEvent('build_completed', {
+      userId: user.id,
+      props: { plan: user.plan, projectId, tokens, latencyMs: Date.now() - startedAt },
+    });
+
     await logLlmCall({
       userId: user.id, projectId, model: usedModel,
       promptChars, responseChars, tokens,
@@ -280,6 +300,7 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
     );
   } catch (e: any) {
     console.error('[orchestrator]', e);
+    trackEvent('build_failed', { userId: user.id, props: { error: String(e?.message || e).slice(0, 200) } });
     await logLlmCall({
       userId: user.id, projectId, model: usedModel,
       promptChars, responseChars, tokens,

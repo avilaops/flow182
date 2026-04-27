@@ -3,6 +3,7 @@ import { queryOne } from '@/infra/db';
 import { verifyPassword, createSession } from '@/modules/auth';
 import { normalizeEmail, isValidEmail } from '@/infra/validation';
 import { rateLimit, rateLimitHeaders, getClientIp } from '@/infra/rate-limit';
+import { trackEvent } from '@/modules/analytics';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
     }
 
     await createSession(user.id);
+    trackEvent('signin', { userId: user.id, props: { method: 'password' } });
     return NextResponse.json({ ok: true }, { headers: rateLimitHeaders(rlEmail) });
   } catch (e: any) {
     console.error('[auth/signin]', e);
