@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db';
-import { isValidEmail, normalizeEmail } from '@/lib/validation';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { query } from '@/infra/db';
+import { isValidEmail, normalizeEmail } from '@/infra/validation';
+import { rateLimit, getClientIp } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

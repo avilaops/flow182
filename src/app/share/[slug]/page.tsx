@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
-import { getPublicProjectBySlug, getProjectAuthor } from '@/lib/projects';
-import { getSessionUser } from '@/lib/auth';
+import { getPublicProjectBySlug, getProjectAuthor } from '@/modules/projects';
+import { getSessionUser } from '@/modules/auth';
 import ShareActions from './ShareActions';
 
 export const runtime = 'nodejs';

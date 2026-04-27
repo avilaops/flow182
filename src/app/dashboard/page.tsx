@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
-import { listUserProjects } from '@/lib/projects';
+import { getSessionUser } from '@/modules/auth';
+import { listUserProjects } from '@/modules/projects';
 import DashboardClient from './DashboardClient';
 
 export const dynamic = 'force-dynamic';

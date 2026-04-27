@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { getGitHubIntegration, deleteGitHubIntegration } from '@/lib/github';
+import { getSessionUser } from '@/modules/auth';
+import { getGitHubIntegration, deleteGitHubIntegration } from '@/modules/integrations/github';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

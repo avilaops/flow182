@@ -6,7 +6,7 @@ import {
   ArrowLeft, User, Lock, AlertTriangle, CreditCard, Loader2,
   Check, LogOut, Sparkles, Camera, Trash2, Plug,
 } from 'lucide-react';
-import type { SessionUser } from '@/lib/auth';
+import type { SessionUser } from '@/modules/auth';
 import LlmUsageSection from './LlmUsageSection';
 
 const MAX_AVATAR_BYTES = 200 * 1024; // 200KB

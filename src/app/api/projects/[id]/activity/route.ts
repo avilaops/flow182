@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { getProject } from '@/lib/projects';
-import { listProjectLlmCalls } from '@/lib/llm-log';
+import { getSessionUser } from '@/modules/auth';
+import { getProject } from '@/modules/projects';
+import { listProjectLlmCalls } from '@/core/ai/llm-log';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db';
-import { getSessionUser } from '@/lib/auth';
-import { isValidEmail, normalizeEmail, sanitizeName } from '@/lib/validation';
-import { rateLimit, rateLimitHeaders, getClientIp } from '@/lib/rate-limit';
-import { sendEmail } from '@/lib/email';
+import { query } from '@/infra/db';
+import { getSessionUser } from '@/modules/auth';
+import { isValidEmail, normalizeEmail, sanitizeName } from '@/infra/validation';
+import { rateLimit, rateLimitHeaders, getClientIp } from '@/infra/rate-limit';
+import { sendEmail } from '@/infra/email';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

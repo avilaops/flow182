@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
-import { getGitHubIntegration } from '@/lib/github';
+import { getSessionUser } from '@/modules/auth';
+import { getGitHubIntegration } from '@/modules/integrations/github';
 import IntegrationsClient from './IntegrationsClient';
 
 export const dynamic = 'force-dynamic';

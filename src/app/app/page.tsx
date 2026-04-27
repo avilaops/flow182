@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser } from '@/modules/auth';
 import BuilderClient from './BuilderClient';
 
 export default async function AppPage() {

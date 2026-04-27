@@ -7,7 +7,7 @@ import {
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database,
 } from 'lucide-react';
-import type { SessionUser } from '@/lib/auth';
+import type { SessionUser } from '@/modules/auth';
 
 const TEMPLATE_LABELS: Record<string, string> = {
   saas: 'SaaS',
@@ -26,7 +26,7 @@ type Project = {
   updated_at: string;
   template_id?: string | null;
   blocks_json?: string[] | null;
-  schema_json?: { tables?: unknown[] } | null;
+  schema_json?: { sql?: string; tables?: unknown[] } | null;
 };
 
 export default function DashboardClient({

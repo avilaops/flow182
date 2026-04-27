@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { query, queryOne } from '@/lib/db';
-import { hashPassword, createSession } from '@/lib/auth';
-import { isValidPassword } from '@/lib/validation';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { query, queryOne } from '@/infra/db';
+import { hashPassword, createSession } from '@/modules/auth';
+import { isValidPassword } from '@/infra/validation';
+import { rateLimit, getClientIp } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser } from '@/modules/auth';
 import SettingsClient from './SettingsClient';
 
 export const dynamic = 'force-dynamic';

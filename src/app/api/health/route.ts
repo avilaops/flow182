@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { pool } from '@/lib/db';
+import { pool } from '@/infra/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

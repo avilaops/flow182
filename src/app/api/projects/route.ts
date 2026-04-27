@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { listUserProjects, createProject } from '@/lib/projects';
-import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
+import { getSessionUser } from '@/modules/auth';
+import { listUserProjects, createProject } from '@/modules/projects';
+import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

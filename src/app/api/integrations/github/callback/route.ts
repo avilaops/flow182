@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { getSessionUser } from '@/lib/auth';
-import { exchangeCodeForToken, fetchViewer, saveGitHubIntegration } from '@/lib/github';
+import { getSessionUser } from '@/modules/auth';
+import { exchangeCodeForToken, fetchViewer, saveGitHubIntegration } from '@/modules/integrations/github';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

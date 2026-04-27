@@ -1,14 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { OLLAMA_MODEL, ollamaChatCompletion } from '@/lib/ollama';
-import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { appendMessage, createProject, saveBuilderMeta, saveHtml } from '@/lib/projects';
-import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { logLlmCall } from '@/lib/llm-log';
-import { guardOutput } from '@/lib/llm-guard';
-import { classify, buildPromptFromClassifier } from '@/lib/builder/pipeline';
-import type { OnboardingAnswers } from '@/lib/builder/questionnaire';
-import { query } from '@/lib/db';
+import { getSessionUser } from '@/modules/auth';
+import { OLLAMA_MODEL, ollamaChatCompletion } from '@/core/ai/ollama';
+import { SYSTEM_PROMPT_BUILDER } from '@/core/ai/groq';
+import { appendMessage, createProject, saveBuilderMeta, saveHtml } from '@/modules/projects';
+import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
+import { logLlmCall } from '@/core/ai/llm-log';
+import { guardOutput } from '@/core/ai/llm-guard';
+import { classify, buildPromptFromClassifier } from '@/core/builder/pipeline';
+import type { OnboardingAnswers } from '@/core/builder/questionnaire';
+import { runFullProjectBuild } from '@/core/orchestrator';
+import { query } from '@/infra/db';
+
+type OnboardingMode = 'legacy' | 'modular';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -60,12 +63,68 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({}));
     const answers = (body?.answers ?? {}) as OnboardingAnswers;
+    const mode: OnboardingMode = body?.mode === 'modular' ? 'modular' : 'legacy';
 
     if (!answers.project_type) {
       return NextResponse.json(
         { error: 'project_type é obrigatório' },
         { status: 400, headers: rateLimitHeaders(rl) },
       );
+    }
+
+    // -------------------------------------------------------------
+    // Modo modular (Fase 10): pipeline determinístico, sem LLM.
+    // -------------------------------------------------------------
+    if (mode === 'modular') {
+      const projectName = answers.name?.trim() || 'Novo App';
+      try {
+        const out = await runFullProjectBuild({
+          userId: user.id,
+          projectName,
+          answers,
+        });
+        await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+        await logLlmCall({
+          userId: user.id,
+          projectId: out.projectId,
+          model: 'builder:modular',
+          promptChars: 0,
+          responseChars: 0,
+          tokens: null,
+          latencyMs: Date.now() - startedAt,
+          status: 'ok',
+          flags: [],
+          error: null,
+        });
+        return NextResponse.json(
+          {
+            mode: 'modular' as const,
+            project_id: out.projectId,
+            slug: out.slug,
+            files: out.files,
+            errors: out.errors,
+            classifier: classify(answers),
+          },
+          { headers: rateLimitHeaders(rl) },
+        );
+      } catch (err: any) {
+        await logLlmCall({
+          userId: user.id,
+          projectId: null,
+          model: 'builder:modular',
+          promptChars: 0,
+          responseChars: 0,
+          tokens: null,
+          latencyMs: Date.now() - startedAt,
+          status: 'error',
+          flags: [],
+          error: String(err?.message || err),
+        });
+        return NextResponse.json(
+          { error: 'Não foi possível montar o projeto modular agora.' },
+          { status: 500, headers: rateLimitHeaders(rl) },
+        );
+      }
     }
 
     // 1) classifica

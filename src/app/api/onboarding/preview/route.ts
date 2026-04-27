@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { classify } from '@/lib/builder/pipeline';
-import type { OnboardingAnswers } from '@/lib/builder/questionnaire';
+import { classify } from '@/core/builder/pipeline';
+import type { OnboardingAnswers } from '@/core/builder/questionnaire';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

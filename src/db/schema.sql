@@ -169,3 +169,64 @@ ALTER TABLE projects ADD COLUMN IF NOT EXISTS template_id TEXT;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS blocks_json JSONB;
 ALTER TABLE projects ADD COLUMN IF NOT EXISTS schema_json JSONB;
 
+-- MCP execution layer (action audit trail)
+CREATE TABLE IF NOT EXISTS actions (
+  id           BIGSERIAL PRIMARY KEY,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  project_id   INTEGER REFERENCES projects(id) ON DELETE SET NULL,
+  type         TEXT NOT NULL,
+  payload      JSONB NOT NULL DEFAULT '{}'::jsonb,
+  result       JSONB,
+  status       TEXT NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending','ok','error')),
+  error        TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at  TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS idx_actions_user_created ON actions(user_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_actions_project_created ON actions(project_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_actions_status ON actions(status);
+
+-- Project file tree (file-level storage para apps gerados pelo builder)
+CREATE TABLE IF NOT EXISTS project_files (
+  id          BIGSERIAL PRIMARY KEY,
+  project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  path        TEXT NOT NULL,
+  content     TEXT NOT NULL DEFAULT '',
+  language    TEXT,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(project_id, path)
+);
+CREATE INDEX IF NOT EXISTS idx_project_files_project ON project_files(project_id);
+
+-- RAG documents (memória persistente para retrieve)
+CREATE TABLE IF NOT EXISTS rag_documents (
+  id          BIGSERIAL PRIMARY KEY,
+  source      TEXT NOT NULL,
+  source_id   TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL,
+  embedding   BYTEA,
+  indexed_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(source, source_id)
+);
+CREATE INDEX IF NOT EXISTS idx_rag_documents_source ON rag_documents(source);
+
+-- Deployments (Fase 06)
+CREATE TABLE IF NOT EXISTS deployments (
+  id           BIGSERIAL PRIMARY KEY,
+  project_id   BIGINT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+  provider     TEXT NOT NULL CHECK (provider IN ('github', 'hetzner')),
+  url          TEXT,
+  commit_sha   TEXT,
+  status       TEXT NOT NULL DEFAULT 'pending'
+                 CHECK (status IN ('pending', 'ok', 'error')),
+  error        TEXT,
+  metadata     JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS idx_deployments_project ON deployments(project_id);
+CREATE INDEX IF NOT EXISTS idx_deployments_status ON deployments(status);
+

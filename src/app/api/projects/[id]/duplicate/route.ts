@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { duplicateProject } from '@/lib/projects';
+import { getSessionUser } from '@/modules/auth';
+import { duplicateProject } from '@/modules/projects';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

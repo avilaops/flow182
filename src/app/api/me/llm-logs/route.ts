@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { query } from '@/lib/db';
+import { getSessionUser } from '@/modules/auth';
+import { query } from '@/infra/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

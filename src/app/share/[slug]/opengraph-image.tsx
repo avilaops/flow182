@@ -1,7 +1,7 @@
 /* eslint-disable */
 // Inline styles são obrigatórios na API ImageResponse do Next.js (next/og).
 import { ImageResponse } from 'next/og';
-import { getPublicProjectBySlug, getProjectAuthor } from '@/lib/projects';
+import { getPublicProjectBySlug, getProjectAuthor } from '@/modules/projects';
 
 export const runtime = 'nodejs';
 export const alt = 'Flow 182 — App compartilhado';

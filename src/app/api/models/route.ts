@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { DEFAULT_MODEL_ID, OLLAMA_API_KEY, OLLAMA_BASE_URL, OLLAMA_MODEL } from '@/lib/ollama';
+import { DEFAULT_MODEL_ID, OLLAMA_API_KEY, OLLAMA_BASE_URL, OLLAMA_MODEL } from '@/core/ai/ollama';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

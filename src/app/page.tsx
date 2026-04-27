@@ -5,7 +5,7 @@ import {
   Sparkles, Eye, Paperclip, Palette, Plug, Rocket, ArrowRight,
   Check, Zap, Star, Menu, X, Github, Twitter,
 } from 'lucide-react';
-import { PLANS, TESTIMONIALS, FEATURES, SOCIAL_PROOF } from '@/lib/marketing';
+import { PLANS, TESTIMONIALS, FEATURES, SOCIAL_PROOF } from '@/modules/marketing';
 
 const ICONS: Record<string, any> = { Sparkles, Eye, Paperclip, Palette, Plug, Rocket };
 

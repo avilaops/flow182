@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { ArrowRight, Sparkles, ShoppingCart, BarChart3, Calendar, Calculator, Mail, Music, Image as ImageIcon, FileText, Globe } from 'lucide-react';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser } from '@/modules/auth';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

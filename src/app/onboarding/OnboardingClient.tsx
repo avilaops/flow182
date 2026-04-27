@@ -7,7 +7,7 @@ import { Loader2, ChevronRight, ChevronLeft, Sparkles, Database, Boxes } from 'l
 import type {
   OnboardingAnswers,
   Question,
-} from '@/lib/builder/questionnaire';
+} from '@/core/builder/questionnaire';
 
 interface SchemaResponse {
   questions: Question[];
@@ -33,6 +33,7 @@ export default function OnboardingClient() {
   const [error, setError] = useState<string | null>(null);
   const [preview, setPreview] = useState<PreviewResponse | null>(null);
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [modular, setModular] = useState(false);
 
   useEffect(() => {
     fetch('/api/onboarding/schema', { cache: 'no-store' })
@@ -102,12 +103,16 @@ export default function OnboardingClient() {
       const r = await fetch('/api/onboarding', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ answers }),
+        body: JSON.stringify({ answers, mode: modular ? 'modular' : 'legacy' }),
       });
       const data = await r.json();
       if (!r.ok) throw new Error(data?.error || 'Falha na geração');
-      // Redireciona para o builder com o projeto criado.
-      router.push(`/app?project=${data.project_id}`);
+      // Modular (Fase 10) → vai direto para a árvore de arquivos do projeto.
+      if (data?.mode === 'modular') {
+        router.push(`/app/${data.project_id}/files`);
+      } else {
+        router.push(`/app?project=${data.project_id}`);
+      }
     } catch (e: any) {
       setError(e?.message || 'Erro inesperado');
       setSubmitting(false);
@@ -267,6 +272,27 @@ export default function OnboardingClient() {
                   </>
                 )}
               </div>
+
+              {/* Toggle Fase 10: modo modular (sem LLM, gera projeto real). */}
+              <label className="mt-6 flex items-start gap-3 rounded-xl border border-slate-700/60 bg-slate-800/30 p-4 cursor-pointer hover:border-orange-500/60 transition">
+                <input
+                  type="checkbox"
+                  checked={modular}
+                  onChange={e => setModular(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-orange-500"
+                />
+                <div className="flex-1">
+                  <div className="flex items-center gap-2 text-sm font-medium text-slate-100">
+                    <Sparkles size={14} className="text-orange-400" />
+                    Modo modular (beta)
+                  </div>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Gera projeto Next.js + TypeScript real (árvore de
+                    arquivos, schema SQL, blocos), sem LLM, em &lt; 1s.
+                    Você é levado direto para a página de arquivos.
+                  </p>
+                </div>
+              </label>
             </>
           )}
 

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { query } from '@/lib/db';
-import { verifyWebhookSignature } from '@/lib/github';
+import { query } from '@/infra/db';
+import { verifyWebhookSignature } from '@/modules/integrations/github';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

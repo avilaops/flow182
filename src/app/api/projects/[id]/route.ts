@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
+import { getSessionUser } from '@/modules/auth';
 import {
   getProject,
   updateProject,
   deleteProject,
   listMessages,
   getLatestHtml,
-} from '@/lib/projects';
-import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { getBlock } from '@/lib/builder/blocks';
-import { getTemplate } from '@/lib/builder/templates';
+} from '@/modules/projects';
+import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
+import { getBlock } from '@/core/builder/blocks';
+import { getTemplate } from '@/core/builder/templates';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

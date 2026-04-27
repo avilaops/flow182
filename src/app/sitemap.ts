@@ -1,5 +1,5 @@
 import type { MetadataRoute } from 'next';
-import { listPublicProjects } from '@/lib/projects';
+import { listPublicProjects } from '@/modules/projects';
 
 export const runtime = 'nodejs';
 

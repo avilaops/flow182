@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { createIssue } from '@/lib/github';
-import { rateLimit } from '@/lib/rate-limit';
+import { getSessionUser } from '@/modules/auth';
+import { createIssue } from '@/modules/integrations/github';
+import { rateLimit } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

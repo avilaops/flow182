@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'node:crypto';
-import { query, queryOne } from '@/lib/db';
-import { normalizeEmail, isValidEmail } from '@/lib/validation';
-import { sendEmail } from '@/lib/email';
-import { rateLimit, getClientIp } from '@/lib/rate-limit';
+import { query, queryOne } from '@/infra/db';
+import { normalizeEmail, isValidEmail } from '@/infra/validation';
+import { sendEmail } from '@/infra/email';
+import { rateLimit, getClientIp } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

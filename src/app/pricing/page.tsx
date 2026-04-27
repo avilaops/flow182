@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { ArrowLeft, Check, Sparkles } from 'lucide-react';
-import { PLANS } from '@/lib/marketing';
-import { getSessionUser } from '@/lib/auth';
+import { PLANS } from '@/modules/marketing';
+import { getSessionUser } from '@/modules/auth';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

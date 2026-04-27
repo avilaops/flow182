@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { queryOne } from '@/lib/db';
-import { verifyPassword, createSession } from '@/lib/auth';
-import { normalizeEmail, isValidEmail } from '@/lib/validation';
-import { rateLimit, rateLimitHeaders, getClientIp } from '@/lib/rate-limit';
+import { queryOne } from '@/infra/db';
+import { verifyPassword, createSession } from '@/modules/auth';
+import { normalizeEmail, isValidEmail } from '@/infra/validation';
+import { rateLimit, rateLimitHeaders, getClientIp } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

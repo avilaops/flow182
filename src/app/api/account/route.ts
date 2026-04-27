@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser, hashPassword, verifyPassword, clearSession } from '@/lib/auth';
-import { pool, query, queryOne } from '@/lib/db';
-import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
+import { getSessionUser, hashPassword, verifyPassword, clearSession } from '@/modules/auth';
+import { pool, query, queryOne } from '@/infra/db';
+import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

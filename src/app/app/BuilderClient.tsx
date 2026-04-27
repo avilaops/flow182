@@ -8,7 +8,7 @@ import {
   FolderOpen, Plus, Trash2, Pencil,
   Globe, Lock, Share2, LayoutGrid, Database,
 } from 'lucide-react';
-import type { SessionUser } from '@/lib/auth';
+import type { SessionUser } from '@/modules/auth';
 
 type Msg = { role: 'user' | 'assistant'; content: string; html?: string };
 

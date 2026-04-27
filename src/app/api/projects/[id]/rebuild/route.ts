@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/lib/auth';
-import { query } from '@/lib/db';
-import { getProject, saveHtml, appendMessage } from '@/lib/projects';
-import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { ollamaChatCompletion, OLLAMA_MODEL, DEFAULT_MODEL_ID } from '@/lib/ollama';
-import { guardOutput, type GuardFlag } from '@/lib/llm-guard';
-import { logLlmCall } from '@/lib/llm-log';
-import { getTemplate } from '@/lib/builder/templates';
-import { composePrompt } from '@/lib/builder/pipeline';
-import type { BlockId } from '@/lib/builder/blocks';
+import { getSessionUser } from '@/modules/auth';
+import { query } from '@/infra/db';
+import { getProject, saveHtml, appendMessage } from '@/modules/projects';
+import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
+import { SYSTEM_PROMPT_BUILDER } from '@/core/ai/groq';
+import { ollamaChatCompletion, OLLAMA_MODEL, DEFAULT_MODEL_ID } from '@/core/ai/ollama';
+import { guardOutput, type GuardFlag } from '@/core/ai/llm-guard';
+import { logLlmCall } from '@/core/ai/llm-log';
+import { getTemplate } from '@/core/builder/templates';
+import { composePrompt } from '@/core/builder/pipeline';
+import type { BlockId } from '@/core/builder/blocks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';

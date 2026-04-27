@@ -1,6 +1,6 @@
 import Link from 'next/link';
-import { listPublicProjects } from '@/lib/projects';
-import { getSessionUser } from '@/lib/auth';
+import { listPublicProjects } from '@/modules/projects';
+import { getSessionUser } from '@/modules/auth';
 import { ArrowRight, Globe, Sparkles, Search } from 'lucide-react';
 
 export const runtime = 'nodejs';

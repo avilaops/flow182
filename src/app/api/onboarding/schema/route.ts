@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
-import { QUESTIONS } from '@/lib/builder/questionnaire';
-import { listTemplates } from '@/lib/builder/templates';
-import { listBlocks } from '@/lib/builder/blocks';
+import { QUESTIONS } from '@/core/builder/questionnaire';
+import { listTemplates } from '@/core/builder/templates';
+import { listBlocks } from '@/core/builder/blocks';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
