@@ -86,6 +86,7 @@ export async function updateProject(
     is_public?: boolean;
     template_id?: string | null;
     blocks?: string[] | null;
+    schema?: unknown | null;
   }
 ): Promise<Project | null> {
   const sets: string[] = [];
@@ -101,6 +102,10 @@ export async function updateProject(
   if (patch.blocks !== undefined) {
     sets.push(`blocks_json = $${i++}::jsonb`);
     vals.push(patch.blocks === null ? null : JSON.stringify(patch.blocks));
+  }
+  if (patch.schema !== undefined) {
+    sets.push(`schema_json = $${i++}::jsonb`);
+    vals.push(patch.schema === null ? null : JSON.stringify(patch.schema));
   }
   if (!sets.length) return getProject(userId, projectId);
   sets.push(`updated_at = NOW()`);

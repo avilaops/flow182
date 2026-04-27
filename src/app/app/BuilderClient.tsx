@@ -61,12 +61,19 @@ function Inner({ user }: { user: SessionUser }) {
   const [currentHtml, setCurrentHtml] = useState<string>('');
   const [tab, setTab] = useState<'preview' | 'code' | 'data' | 'versions'>('preview');
   const [copied, setCopied] = useState(false);
-  const [builderMeta, setBuilderMeta] = useState<{ templateId: string | null; blocks: string[]; schemaSql: string; schemaTables: Array<{ name: string; label: string; columns: Array<{ name: string; type: string }> }> } | null>(null);
+  const [builderMeta, setBuilderMeta] = useState<{ templateId: string | null; blocks: string[]; schemaSql: string; schemaTables: Array<{ name: string; label?: string; columns: Array<{ name: string; type: string; notNull?: boolean; references?: { table: string; column: string } }> }> } | null>(null);
   const [editingMeta, setEditingMeta] = useState(false);
   const [savingMeta, setSavingMeta] = useState(false);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [draftTemplate, setDraftTemplate] = useState<string>('');
   const [draftBlocks, setDraftBlocks] = useState<string[]>([]);
+  // Schema editor state
+  type EditorCol = { name: string; type: string; pk: boolean; nullable: boolean; fkTable: string; fkColumn: string };
+  type EditorTable = { name: string; label: string; columns: EditorCol[] };
+  const [editingSchema, setEditingSchema] = useState(false);
+  const [savingSchema, setSavingSchema] = useState(false);
+  const [schemaError, setSchemaError] = useState<string | null>(null);
+  const [draftTables, setDraftTables] = useState<EditorTable[]>([]);
   const [rebuilding, setRebuilding] = useState(false);
   const [registry, setRegistry] = useState<{ templates: Array<{ id: string; name: string; short: string; defaultBlocks: string[] }>; blocks: Array<{ id: string; name: string; description: string }> } | null>(null);
   const [activity, setActivity] = useState<Array<{ id: number; created_at: string; model: string | null; prompt_chars: number; response_chars: number; tokens: number | null; latency_ms: number; status: string; error: string | null }> | null>(null);
@@ -815,6 +822,29 @@ function Inner({ user }: { user: SessionUser }) {
                       }}
                       className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
                     ><Pencil className="h-3 w-3" /> Editar template / blocos</button>
+                    <button
+                      onClick={() => {
+                        const draft: EditorTable[] = (builderMeta.schemaTables || []).map((t) => ({
+                          name: t.name,
+                          label: t.label || t.name,
+                          columns: (t.columns || []).map((c) => {
+                            const isPk = c.type === 'serial' || c.type === 'bigserial' || c.name === 'id';
+                            return {
+                              name: c.name,
+                              type: c.type,
+                              pk: isPk,
+                              nullable: !c.notNull && !isPk,
+                              fkTable: c.references?.table || '',
+                              fkColumn: c.references?.column || '',
+                            };
+                          }),
+                        }));
+                        setDraftTables(draft);
+                        setEditingSchema(true);
+                        setSchemaError(null);
+                      }}
+                      className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-white/80 hover:bg-white/10"
+                    ><Database className="h-3 w-3" /> Editar schema</button>
                   </div>
                 )}
                 <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
@@ -832,17 +862,181 @@ function Inner({ user }: { user: SessionUser }) {
                   </div>
                 </div>
                 <div className="rounded-xl border border-white/10 bg-flow-panel p-4">
-                  <div className="mb-2 text-xs uppercase tracking-wide text-white/50">Tabelas ({builderMeta.schemaTables.length})</div>
-                  {builderMeta.schemaTables.length === 0 ? (
+                  <div className="mb-2 flex items-center justify-between">
+                    <div className="text-xs uppercase tracking-wide text-white/50">Tabelas ({editingSchema ? draftTables.length : builderMeta.schemaTables.length})</div>
+                    {editingSchema && (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => {
+                            setDraftTables((cur) => [
+                              ...cur,
+                              { name: `nova_tabela_${cur.length + 1}`, label: 'Nova tabela', columns: [
+                                { name: 'id', type: 'serial', pk: true, nullable: false, fkTable: '', fkColumn: '' },
+                              ] },
+                            ]);
+                          }}
+                          className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/80 hover:bg-white/10"
+                        ><Plus className="h-3 w-3" /> Tabela</button>
+                        <button
+                          onClick={() => { setEditingSchema(false); setSchemaError(null); }}
+                          className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/70 hover:bg-white/10"
+                        >Cancelar</button>
+                        <button
+                          disabled={savingSchema || !projectId}
+                          onClick={async () => {
+                            if (!projectId) return;
+                            setSavingSchema(true); setSchemaError(null);
+                            try {
+                              const payload = {
+                                schema_json: {
+                                  tables: draftTables.map((t) => ({
+                                    name: t.name.trim(),
+                                    label: t.label.trim() || t.name.trim(),
+                                    columns: t.columns.map((c) => {
+                                      const out: any = {
+                                        name: c.name.trim(),
+                                        type: c.type.trim().toLowerCase(),
+                                      };
+                                      if (c.pk) out.pk = true;
+                                      if (c.nullable && !c.pk) out.nullable = true;
+                                      if (c.fkTable.trim() && c.fkColumn.trim()) {
+                                        out.fk = { table: c.fkTable.trim(), column: c.fkColumn.trim() };
+                                      }
+                                      return out;
+                                    }),
+                                  })),
+                                },
+                              };
+                              const res = await fetch(`/api/projects/${projectId}`, {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(payload),
+                              });
+                              const j = await res.json().catch(() => ({}));
+                              if (!res.ok) throw new Error(j?.error || `HTTP ${res.status}`);
+                              const sj = j?.project?.schema_json && typeof j.project.schema_json === 'object' ? j.project.schema_json : null;
+                              const newTables = Array.isArray(sj?.tables) ? sj.tables : [];
+                              const newSql = typeof sj?.sql === 'string' ? sj.sql : '';
+                              setBuilderMeta((cur) => cur ? { ...cur, schemaTables: newTables, schemaSql: newSql } : cur);
+                              setEditingSchema(false);
+                            } catch (err: any) {
+                              setSchemaError(err?.message || 'Erro ao salvar');
+                            } finally {
+                              setSavingSchema(false);
+                            }
+                          }}
+                          className="rounded-full bg-cf-orange px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-50"
+                        >{savingSchema ? 'Salvando…' : 'Salvar schema'}</button>
+                      </div>
+                    )}
+                  </div>
+                  {schemaError && <div className="mb-2 text-xs text-red-400">{schemaError}</div>}
+                  {editingSchema ? (
+                    draftTables.length === 0 ? (
+                      <div className="text-sm text-white/40">Nenhuma tabela. Clique em &quot;+ Tabela&quot; para começar.</div>
+                    ) : (
+                      <div className="space-y-3">
+                        {draftTables.map((t, ti) => (
+                          <div key={ti} className="rounded-lg border border-white/10 bg-black/30 p-3">
+                            <div className="mb-2 flex items-center gap-2">
+                              <input
+                                value={t.name}
+                                onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, name: e.target.value } : x))}
+                                placeholder="nome_tabela"
+                                className="flex-1 rounded-md border border-white/10 bg-black/40 px-2 py-1 text-xs text-white placeholder-white/30 focus:border-cf-orange focus:outline-none"
+                              />
+                              <input
+                                value={t.label}
+                                onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, label: e.target.value } : x))}
+                                placeholder="Rótulo"
+                                className="w-40 rounded-md border border-white/10 bg-black/40 px-2 py-1 text-xs text-white placeholder-white/30 focus:border-cf-orange focus:outline-none"
+                              />
+                              <button
+                                onClick={() => {
+                                  if (!confirm(`Excluir tabela "${t.name}"?`)) return;
+                                  setDraftTables((cur) => cur.filter((_, i) => i !== ti));
+                                }}
+                                className="rounded-md border border-red-500/30 bg-red-500/10 p-1 text-red-400 hover:bg-red-500/20"
+                                title="Excluir tabela"
+                              ><Trash2 className="h-3 w-3" /></button>
+                            </div>
+                            <div className="space-y-1">
+                              {t.columns.map((c, ci) => (
+                                <div key={ci} className="flex flex-wrap items-center gap-1.5 rounded border border-white/5 bg-black/40 p-1.5 text-[11px]">
+                                  <input
+                                    value={c.name}
+                                    onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, name: e.target.value } : y) } : x))}
+                                    placeholder="coluna"
+                                    className="w-32 rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-white placeholder-white/30 focus:border-cf-orange focus:outline-none"
+                                  />
+                                  <select
+                                    aria-label="Tipo da coluna"
+                                    value={c.type}
+                                    onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, type: e.target.value } : y) } : x))}
+                                    className="rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-white focus:border-cf-orange focus:outline-none"
+                                  >
+                                    {['serial','bigserial','integer','bigint','text','varchar','boolean','timestamp','timestamptz','date','jsonb','uuid','decimal','numeric'].map((opt) => (
+                                      <option key={opt} value={opt}>{opt}</option>
+                                    ))}
+                                  </select>
+                                  <label className="flex items-center gap-1 text-white/70">
+                                    <input
+                                      type="checkbox"
+                                      checked={c.pk}
+                                      onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, pk: e.target.checked } : y) } : x))}
+                                      className="accent-cf-orange"
+                                    /> pk
+                                  </label>
+                                  <label className="flex items-center gap-1 text-white/70">
+                                    <input
+                                      type="checkbox"
+                                      checked={c.nullable}
+                                      disabled={c.pk}
+                                      onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, nullable: e.target.checked } : y) } : x))}
+                                      className="accent-cf-orange disabled:opacity-30"
+                                    /> null
+                                  </label>
+                                  <input
+                                    value={c.fkTable}
+                                    onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, fkTable: e.target.value } : y) } : x))}
+                                    placeholder="fk tabela"
+                                    className="w-24 rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-white placeholder-white/30 focus:border-cf-orange focus:outline-none"
+                                  />
+                                  <input
+                                    value={c.fkColumn}
+                                    onChange={(e) => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.map((y, j) => j === ci ? { ...y, fkColumn: e.target.value } : y) } : x))}
+                                    placeholder="fk coluna"
+                                    className="w-24 rounded border border-white/10 bg-black/40 px-1.5 py-0.5 text-white placeholder-white/30 focus:border-cf-orange focus:outline-none"
+                                  />
+                                  <button
+                                    onClick={() => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: x.columns.filter((_, j) => j !== ci) } : x))}
+                                    className="ml-auto rounded border border-red-500/30 bg-red-500/10 p-0.5 text-red-400 hover:bg-red-500/20"
+                                    title="Remover coluna"
+                                  ><Trash2 className="h-3 w-3" /></button>
+                                </div>
+                              ))}
+                              <button
+                                onClick={() => setDraftTables((cur) => cur.map((x, i) => i === ti ? { ...x, columns: [...x.columns, { name: 'nova_coluna', type: 'text', pk: false, nullable: true, fkTable: '', fkColumn: '' }] } : x))}
+                                className="flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] text-white/70 hover:bg-white/10"
+                              ><Plus className="h-3 w-3" /> Coluna</button>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )
+                  ) : builderMeta.schemaTables.length === 0 ? (
                     <div className="text-sm text-white/40">Nenhuma tabela detectada</div>
                   ) : (
                     <div className="grid gap-2 md:grid-cols-2">
                       {builderMeta.schemaTables.map((t) => (
                         <div key={t.name} className="rounded-lg border border-white/5 bg-black/30 p-3">
-                          <div className="mb-1 text-xs font-semibold text-white">{t.label} <span className="text-white/40">({t.name})</span></div>
+                          <div className="mb-1 text-xs font-semibold text-white">{t.label || t.name} <span className="text-white/40">({t.name})</span></div>
                           <ul className="space-y-0.5 text-[11px] text-white/60">
                             {(t.columns || []).map((c) => (
-                              <li key={c.name}><span className="text-white/80">{c.name}</span> <span className="text-white/40">{c.type}</span></li>
+                              <li key={c.name}>
+                                <span className="text-white/80">{c.name}</span> <span className="text-white/40">{c.type}</span>
+                                {c.references && <span className="ml-1 text-cf-orange/70">→ {c.references.table}.{c.references.column}</span>}
+                              </li>
                             ))}
                           </ul>
                         </div>

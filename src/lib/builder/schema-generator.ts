@@ -285,7 +285,7 @@ const ENTITIES: DomainEntity[] = [
   },
 ];
 
-function renderSql(tables: SchemaTable[]): string {
+export function renderSql(tables: SchemaTable[]): string {
   return tables
     .map(t => {
       const cols = t.columns
