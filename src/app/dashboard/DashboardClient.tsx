@@ -269,6 +269,26 @@ export default function DashboardClient({
     }
   };
 
+  const togglePublic = async (p: Project) => {
+    const next = !p.is_public;
+    // Optimistic update; revert on failure.
+    setProjects((ps) =>
+      ps.map((x) => (x.id === p.id ? { ...x, is_public: next } : x)),
+    );
+    const r = await fetch(`/api/projects/${p.id}`, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ is_public: next }),
+    });
+    if (!r.ok) {
+      setProjects((ps) =>
+        ps.map((x) => (x.id === p.id ? { ...x, is_public: !next } : x)),
+      );
+      const j = await r.json().catch(() => ({}));
+      alert(`Falha ao alterar visibilidade${j.error ? `: ${j.error}` : ''}`);
+    }
+  };
+
   const copyLink = async (slug: string, id: number) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/share/${slug}`);
@@ -479,25 +499,35 @@ export default function DashboardClient({
                   </div>
                   <div className="flex items-center gap-1">
                     {p.is_public ? (
-                      <button
-                        onClick={() => copyLink(p.slug, p.id)}
-                        className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-flow-pink hover:bg-white/10"
-                        title="Copiar link público"
-                      >
-                        {copiedId === p.id ? (
-                          <Check className="h-3 w-3" />
-                        ) : (
-                          <Globe className="h-3 w-3" />
-                        )}
-                        {copiedId === p.id ? 'Copiado' : 'Público'}
-                      </button>
+                      <>
+                        <button
+                          onClick={() => copyLink(p.slug, p.id)}
+                          className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-flow-pink hover:bg-white/10"
+                          title="Copiar link público"
+                        >
+                          {copiedId === p.id ? (
+                            <Check className="h-3 w-3" />
+                          ) : (
+                            <Globe className="h-3 w-3" />
+                          )}
+                          {copiedId === p.id ? 'Copiado' : 'Público'}
+                        </button>
+                        <button
+                          onClick={() => togglePublic(p)}
+                          className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-white group-hover:opacity-100"
+                          title="Tornar privado"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                        </button>
+                      </>
                     ) : (
-                      <span
-                        className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-white/50"
-                        title="Privado"
+                      <button
+                        onClick={() => togglePublic(p)}
+                        className="flex items-center gap-1 rounded-full bg-white/5 px-2 py-1 text-[10px] text-white/50 transition hover:bg-white/10 hover:text-flow-pink"
+                        title="Tornar público"
                       >
                         <Lock className="h-3 w-3" /> Privado
-                      </span>
+                      </button>
                     )}
                     <button
                       onClick={() => duplicate(p.id)}
