@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
+import { SYSTEM_PROMPT_BUILDER } from '@/lib/builder/system-prompt';
 import { getSessionUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import {
@@ -12,11 +12,12 @@ import {
 import {
   runChatCompletion,
   logCall,
+  guardInput,
   MODEL_ID,
   MODEL_NAME,
+  type GuardFlag,
 } from '@/lib/services/llmService';
 import { UpstreamError } from '@/lib/errors';
-import { guardInput, type GuardFlag } from '@/lib/llm-guard';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { renderBlocksForPrompt } from '@/lib/builder/blocks';
 import { getTemplate } from '@/lib/builder/templates';

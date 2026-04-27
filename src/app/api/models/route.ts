@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { DEFAULT_MODEL_ID, OLLAMA_API_KEY, OLLAMA_BASE_URL, OLLAMA_MODEL } from '@/lib/ollama';
+import { getDefaultModelInfo, pingProvider } from '@/lib/aiClient';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,25 +16,16 @@ export const dynamic = 'force-dynamic';
  * (ex: `MULTI_MODEL=1`) e expandir o array `data` aqui.
  */
 export async function GET() {
-  let online = false;
-  try {
-    const r = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
-      cache: 'no-store',
-      signal: AbortSignal.timeout(5000),
-      headers: OLLAMA_API_KEY ? { Authorization: `Bearer ${OLLAMA_API_KEY}` } : {},
-    });
-    online = r.ok;
-  } catch {
-    online = false;
-  }
+  const online = await pingProvider();
+  const info = getDefaultModelInfo();
 
   const data = [
     {
-      id: DEFAULT_MODEL_ID,
+      id: info.id,
       object: 'model' as const,
       created: 0,
       owned_by: 'ollama',
-      name: OLLAMA_MODEL,
+      name: info.name,
       online,
     },
   ];

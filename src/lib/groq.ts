@@ -1,6 +1,13 @@
 import 'server-only';
 import Groq from 'groq-sdk';
 
+/**
+ * Low-level Groq provider client.
+ * DO NOT import directly from routes — use `@/lib/aiClient` instead.
+ * Phase 04 abstracted all AI provider access behind `aiClient`.
+ * (Today Groq is unused at runtime; Ollama is the active driver.)
+ */
+
 export const groq = new Groq({
   apiKey: process.env.GROQ_API_KEY || 'placeholder',
 });

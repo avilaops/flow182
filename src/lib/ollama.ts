@@ -1,5 +1,11 @@
 import 'server-only';
 
+/**
+ * Low-level Ollama provider client.
+ * DO NOT import directly from routes — use `@/lib/aiClient` instead.
+ * Phase 04 abstracted all AI provider access behind `aiClient`.
+ */
+
 export const OLLAMA_BASE_URL =
   process.env.OLLAMA_BASE_URL || 'http://127.0.0.1:11434';
 

@@ -9,7 +9,7 @@ import {
 import { runChatCompletion, logCall, MODEL_ID } from '@/lib/services/llmService';
 import { BaseAppError, UpstreamError } from '@/lib/errors';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
+import { SYSTEM_PROMPT_BUILDER } from '@/lib/builder/system-prompt';
 import { composePrompt } from '@/lib/builder/pipeline';
 import { getTemplate } from '@/lib/builder/templates';
 import type { BlockId } from '@/lib/builder/blocks';

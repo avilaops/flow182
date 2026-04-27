@@ -8,7 +8,7 @@ import {
 } from '@/lib/services/projectService';
 import { runChatCompletion, logCall, MODEL_ID } from '@/lib/services/llmService';
 import { UpstreamError } from '@/lib/errors';
-import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
+import { SYSTEM_PROMPT_BUILDER } from '@/lib/builder/system-prompt';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { classify, buildPromptFromClassifier } from '@/lib/builder/pipeline';
 import type { OnboardingAnswers } from '@/lib/builder/questionnaire';

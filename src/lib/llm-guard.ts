@@ -5,6 +5,11 @@
  *  - Detecção heurística de prompt injection
  *  - Mascaramento de segredos no input antes de enviar ao modelo
  *  - Sanitização do output (remove tags <script>, mascara secrets que vazaram)
+ *
+ * INTERNAL — Phase 04.
+ * `guardOutput` é consumido pelos drivers de `@/lib/aiClient` antes de
+ * devolver o reply. `guardInput` é re-exportado por `@/lib/services/llmService`
+ * para uso em routes. NÃO importe este arquivo diretamente em routes.
  */
 
 export const LIMITS = {
