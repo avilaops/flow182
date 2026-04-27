@@ -2,11 +2,16 @@ import 'server-only';
 import type { SessionUser } from '@/modules/auth';
 
 /**
- * Email-based admin whitelist via env var ADMIN_EMAILS (comma-separated).
- * Cheap: no schema migration needed. Promote users by editing .env.
+ * Email-based admin whitelist (comma-separated).
+ * Reads FLOW182_ADMIN_EMAILS (preferred, prefixed) and falls back to ADMIN_EMAILS.
+ * Cheap: no schema migration needed. Promote users by editing .env / GitHub Vars.
  */
 function getAdminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS || '')
+  const raw =
+    process.env.FLOW182_ADMIN_EMAILS ||
+    process.env.ADMIN_EMAILS ||
+    '';
+  return raw
     .split(',')
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);

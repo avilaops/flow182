@@ -28,9 +28,16 @@ export default function FunnelClient({
 
       <header className="sticky top-0 z-20 border-b border-white/10 bg-flow-bg/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
-          <Link href="/dashboard" className="flex items-center gap-2 text-sm text-white/60 hover:text-white">
-            <ArrowLeft className="h-4 w-4" /> Dashboard
-          </Link>
+          <div className="flex items-center gap-4">
+            <Link href="/dashboard" className="flex items-center gap-2 text-sm text-white/60 hover:text-white">
+              <ArrowLeft className="h-4 w-4" /> Dashboard
+            </Link>
+            <span className="text-white/20">·</span>
+            <span className="text-sm text-white">Funil</span>
+            <Link href="/dashboard/admin/users" className="text-sm text-white/60 hover:text-white">
+              Usuários
+            </Link>
+          </div>
           <div className="flex items-center gap-3">
             <span className="rounded-full bg-flow-pink/20 px-2 py-0.5 text-xs font-medium text-flow-pink">
               Admin
