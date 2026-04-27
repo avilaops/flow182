@@ -65,6 +65,11 @@ jobs:
           OLLAMA_BASE_URL: ${{ vars.OLLAMA_BASE_URL || 'http://127.0.0.1:11434' }}
           OLLAMA_MODEL: ${{ vars.OLLAMA_MODEL || 'gemma3:4b' }}
           OLLAMA_API_KEY: ${{ secrets.OLLAMA_API_KEY }}
+          STRIPE_SECRET_KEY: ${{ secrets.STRIPE_SECRET_KEY }}
+          STRIPE_WEBHOOK_SECRET: ${{ secrets.STRIPE_WEBHOOK_SECRET }}
+          STRIPE_PRICE_PRO: ${{ secrets.STRIPE_PRICE_PRO }}
+          STRIPE_PRICE_BUSINESS: ${{ secrets.STRIPE_PRICE_BUSINESS }}
+          FLOW182_ADMIN_EMAILS: ${{ vars.FLOW182_ADMIN_EMAILS || 'nicolas@avilaops.com' }}
         run: |
           # Build a managed .env containing ONLY keys this workflow controls.
           # The deploy step merges this into /opt/flow182/shared/.env so any
@@ -86,6 +91,11 @@ jobs:
           append OLLAMA_BASE_URL        "$OLLAMA_BASE_URL"
           append OLLAMA_MODEL           "$OLLAMA_MODEL"
           append OLLAMA_API_KEY         "$OLLAMA_API_KEY"
+          append STRIPE_SECRET_KEY      "$STRIPE_SECRET_KEY"
+          append STRIPE_WEBHOOK_SECRET  "$STRIPE_WEBHOOK_SECRET"
+          append STRIPE_PRICE_PRO       "$STRIPE_PRICE_PRO"
+          append STRIPE_PRICE_BUSINESS  "$STRIPE_PRICE_BUSINESS"
+          append FLOW182_ADMIN_EMAILS   "$FLOW182_ADMIN_EMAILS"
 
       - name: Upload release & env
         run: |
@@ -131,6 +141,21 @@ jobs:
             unset PGPASSWORD
           fi
 
+          # Apply all idempotent migrations in lexicographic order.
+          # Uses DATABASE_URL from shared/.env (has correct flow182 creds).
+          if [ -d db/migrations ]; then
+            DB_URL=$(grep '^DATABASE_URL=' /opt/flow182/shared/.env | head -1 | cut -d= -f2-)
+            if [ -n "$DB_URL" ]; then
+              echo "== Applying migrations =="
+              for m in $(ls -1 db/migrations/*.sql 2>/dev/null | sort); do
+                echo "-> $m"
+                psql "$DB_URL" -v ON_ERROR_STOP=1 -f "$m" || { echo "FAILED: $m"; exit 1; }
+              done
+            else
+              echo "WARN: no DATABASE_URL in shared/.env, skipping migrations"
+            fi
+          fi
+
           command -v pm2 >/dev/null || npm install -g pm2
 
           ln -sfn "/opt/flow182/releases/$REL" /opt/flow182/current
@@ -139,6 +164,24 @@ jobs:
           pm2 save
 
           cd /opt/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          REMOTE
+
+      - name: Sync nginx config
+        run: |
+          # Versioned in repo at infra/nginx/. Only touches the Flow 182 vhost.
+          CONF=infra/nginx/flow182.avilaops.com.conf
+          if [ ! -f "$CONF" ]; then
+            echo "no nginx config in repo, skipping"
+            exit 0
+          fi
+          scp -i ~/.ssh/id_ed25519 "$CONF" \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/etc/nginx/sites-available/flow182.avilaops.com
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} bash -s <<'REMOTE'
+          set -e
+          ln -sfn /etc/nginx/sites-available/flow182.avilaops.com /etc/nginx/sites-enabled/flow182.avilaops.com
+          nginx -t
+          systemctl reload nginx
+          echo "nginx reloaded"
           REMOTE
 
       - name: Cloudflare DNS (idempotent)
