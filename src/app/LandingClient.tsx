@@ -3,15 +3,29 @@ import Link from 'next/link';
 import { useState } from 'react';
 import {
   Sparkles, Eye, Paperclip, Palette, Plug, Rocket, ArrowRight,
-  Check, Zap, Menu, X, Github, Twitter,
+  Check, Zap, Menu, X, Github, Code2,
 } from 'lucide-react';
 import { PLANS, FEATURES } from '@/modules/marketing';
-import type { PublicStats } from '@/modules/marketing/stats';
+import type { PublicStats, ShowcaseItem } from '@/modules/marketing/stats';
 
 const ICONS: Record<string, any> = { Sparkles, Eye, Paperclip, Palette, Plug, Rocket };
 const nf = new Intl.NumberFormat('pt-BR');
+const SHOWCASE_GRADIENTS = [
+  'from-flow-pink to-flow-orange',
+  'from-flow-purple to-flow-blue',
+  'from-flow-orange to-flow-pink',
+  'from-flow-blue to-flow-purple',
+  'from-flow-pink to-flow-purple',
+  'from-flow-orange to-flow-blue',
+];
 
-export default function LandingClient({ stats }: { stats: PublicStats }) {
+export default function LandingClient({
+  stats,
+  showcase,
+}: {
+  stats: PublicStats;
+  showcase: ShowcaseItem[];
+}) {
   const [prompt, setPrompt] = useState('');
   const [open, setOpen] = useState(false);
 
@@ -70,11 +84,14 @@ export default function LandingClient({ stats }: { stats: PublicStats }) {
 
       {/* HERO */}
       <section className="relative z-10 mx-auto max-w-5xl px-6 pt-16 pb-24 text-center md:pt-24">
-        <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs">
-          <span className="rounded-full bg-flow-pink px-2 py-0.5 font-bold">NEW</span>
-          <span className="text-white/80">Modelos Llama 3.3 70B agora em early access</span>
+        <Link
+          href="/explore"
+          className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs transition hover:border-flow-pink/40 hover:bg-white/10"
+        >
+          <span className="rounded-full bg-flow-pink px-2 py-0.5 font-bold">BETA</span>
+          <span className="text-white/80">Builder open source — entre, construa, exporte o código</span>
           <ArrowRight className="h-3 w-3" />
-        </div>
+        </Link>
         <h1 className="mb-6 text-5xl font-bold leading-[1.05] tracking-tight md:text-7xl">
           Construa algo <span className="gradient-text">incrível</span>
         </h1>
@@ -94,9 +111,9 @@ export default function LandingClient({ stats }: { stats: PublicStats }) {
               className="w-full resize-none bg-transparent px-4 py-3 text-base outline-none placeholder:text-white/40"
             />
             <div className="flex items-center justify-between px-2 pb-1 pt-2">
-              <div className="flex items-center gap-2 text-xs text-white/50">
-                <Paperclip className="h-4 w-4" />
-                <span>Anexar (Pro)</span>
+              <div className="flex items-center gap-2 text-xs text-white/40">
+                <Code2 className="h-4 w-4" />
+                <span>Next.js + Tailwind, código exportável</span>
               </div>
               <button type="submit" className="btn-primary !px-5 !py-2.5 text-sm">
                 Build <Zap className="h-4 w-4" />
@@ -169,34 +186,64 @@ export default function LandingClient({ stats }: { stats: PublicStats }) {
         </div>
       </section>
 
-      {/* SHOWCASE */}
+      {/* SHOWCASE — projetos públicos reais */}
       <section id="showcase" className="relative z-10 mx-auto max-w-7xl px-6 py-24">
         <div className="mb-12 text-center">
           <h2 className="mb-4 text-4xl font-bold md:text-5xl">
-            Construído ao vivo com Flow 182
+            {showcase.length > 0 ? 'Construído com Flow 182' : 'Em breve, apps da comunidade'}
           </h2>
-          <p className="text-white/60">Apps reais criados por nossa comunidade em uma única conversa.</p>
+          <p className="text-white/60">
+            {showcase.length > 0
+              ? 'Apps publicados pela comunidade. Clique para ver o resultado ao vivo.'
+              : 'Quando builders publicarem seus primeiros apps públicos, eles aparecem aqui.'}
+          </p>
         </div>
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-          {[
-            { title: 'CRM Imobiliária', tag: 'B2B SaaS', color: 'from-flow-pink to-flow-orange' },
-            { title: 'Marketplace de Cursos', tag: 'EdTech', color: 'from-flow-purple to-flow-blue' },
-            { title: 'App de Delivery Pet', tag: 'Marketplace', color: 'from-flow-orange to-flow-pink' },
-          ].map((s) => (
-            <div key={s.title} className="card overflow-hidden">
-              <div className={`h-48 bg-gradient-to-br ${s.color}`} />
-              <div className="p-5">
-                <span className="text-xs text-white/50">{s.tag}</span>
-                <h3 className="mt-1 font-semibold">{s.title}</h3>
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="mt-8 text-center">
-          <Link href="/explore" className="btn-ghost text-sm">
-            Ver showcase completo <ArrowRight className="h-4 w-4" />
-          </Link>
-        </div>
+        {showcase.length > 0 ? (
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            {showcase.slice(0, 6).map((s, i) => (
+              <Link
+                key={s.slug}
+                href={`/share/${s.slug}`}
+                className="card group overflow-hidden transition hover:border-flow-pink/40"
+              >
+                <div
+                  className={`relative h-48 bg-gradient-to-br ${SHOWCASE_GRADIENTS[i % SHOWCASE_GRADIENTS.length]}`}
+                >
+                  <div className="absolute inset-0 bg-black/10 transition group-hover:bg-black/0" />
+                  <div className="absolute bottom-3 right-3 rounded-full bg-black/40 px-2 py-1 text-[10px] backdrop-blur">
+                    by {s.authorName}
+                  </div>
+                </div>
+                <div className="p-5">
+                  <h3 className="font-semibold">{s.name}</h3>
+                  {s.description && (
+                    <p className="mt-1 line-clamp-2 text-xs text-white/50">{s.description}</p>
+                  )}
+                  <span className="mt-3 inline-flex items-center gap-1 text-xs text-flow-pink">
+                    Ver app <ArrowRight className="h-3 w-3" />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+        ) : (
+          <div className="card mx-auto max-w-xl p-10 text-center">
+            <Sparkles className="mx-auto mb-3 h-8 w-8 text-flow-pink" />
+            <p className="text-sm text-white/60">
+              Seja um dos primeiros. Crie seu app e marque como público para aparecer aqui.
+            </p>
+            <Link href="/signup" className="btn-primary mt-5 !px-5 !py-2 text-sm">
+              Começar agora <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
+        {showcase.length > 0 && (
+          <div className="mt-8 text-center">
+            <Link href="/explore" className="btn-ghost text-sm">
+              Explorar todos os apps públicos <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
       </section>
 
       {/* PRICING */}
@@ -251,8 +298,9 @@ export default function LandingClient({ stats }: { stats: PublicStats }) {
             ['O Flow 182 escreve código que eu posso exportar?', 'Sim. Todo projeto pode ser exportado como repositório GitHub ou ZIP, com código limpo Next.js + Tailwind.'],
             ['Preciso saber programar?', 'Não. Descreva sua ideia em português. Para usuários técnicos, há editor avançado.'],
             ['Posso usar domínio próprio?', 'Sim, no plano Pro. Configuramos SSL e CDN automaticamente via Cloudflare.'],
-            ['Qual modelo de IA é usado?', 'Llama 3.3 70B via Groq, latência <500ms. O mais rápido do mercado.'],
-            ['Posso cancelar quando quiser?', 'Sim, sem fidelidade. Cancele em 1 clique.'],
+            ['Qual modelo de IA é usado?', 'Por padrão usamos um modelo open-source rodando na nossa infra (Ollama / Gemma). Builders Pro podem habilitar Groq (Llama 3.3 70B) para respostas mais rápidas. É possível trocar de provider sem mudar nada no produto.'],
+            ['Os apps públicos contam visualizações?', 'Sim. Acessos a /share/[slug] são contados (ignorando auto-views do dono) e você vê o número direto no dashboard.'],
+            ['Posso cancelar quando quiser?', 'Sim, sem fidelidade. Cancele em 1 clique direto no portal de billing (Stripe).'],
           ].map(([q, a]) => (
             <details key={q} className="card group p-5">
               <summary className="cursor-pointer list-none font-semibold">
@@ -295,8 +343,18 @@ export default function LandingClient({ stats }: { stats: PublicStats }) {
             <Logo size={20} /> <span>Flow 182 © 2026 — by AvilaOps</span>
           </div>
           <div className="flex items-center gap-4 text-white/50">
-            <a href="#" className="hover:text-white"><Twitter className="h-4 w-4" /></a>
-            <a href="#" className="hover:text-white"><Github className="h-4 w-4" /></a>
+            <a
+              href="https://github.com/avilainc/flow182"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-1 hover:text-white"
+              title="avilainc/flow182 no GitHub"
+            >
+              <Github className="h-4 w-4" />
+              <span className="text-xs">GitHub</span>
+            </a>
+            <Link href="/explore" className="text-xs hover:text-white">Explorar</Link>
+            <Link href="/templates" className="text-xs hover:text-white">Templates</Link>
             <Link href="/privacy" className="text-xs hover:text-white">Privacidade</Link>
             <Link href="/terms" className="text-xs hover:text-white">Termos</Link>
           </div>
