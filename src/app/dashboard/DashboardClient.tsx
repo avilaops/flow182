@@ -55,13 +55,14 @@ export default function DashboardClient({
   const [projects, setProjects] = useState<Project[]>(initialProjects);
   const [search, setSearch] = useState('');
   const [templateFilter, setTemplateFilter] = useState<string>('all');
+  const [sortKey, setSortKey] = useState<'updated' | 'created' | 'name' | 'views'>('updated');
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    return projects.filter((p) => {
+    const base = projects.filter((p) => {
       if (templateFilter !== 'all') {
         const tid = p.template_id || '';
         if (templateFilter === 'none' ? tid !== '' : tid !== templateFilter) return false;
@@ -72,7 +73,24 @@ export default function DashboardClient({
         (p.description?.toLowerCase().includes(q) ?? false)
       );
     });
-  }, [projects, search, templateFilter]);
+    const sorted = [...base];
+    switch (sortKey) {
+      case 'name':
+        sorted.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+        break;
+      case 'created':
+        sorted.sort((a, b) => +new Date(b.created_at) - +new Date(a.created_at));
+        break;
+      case 'views':
+        sorted.sort((a, b) => (viewCounts[b.id] ?? 0) - (viewCounts[a.id] ?? 0));
+        break;
+      case 'updated':
+      default:
+        sorted.sort((a, b) => +new Date(b.updated_at) - +new Date(a.updated_at));
+        break;
+    }
+    return sorted;
+  }, [projects, search, templateFilter, sortKey, viewCounts]);
 
   const remove = async (id: number) => {
     if (!confirm('Excluir este app? Esta ação não pode ser desfeita.')) return;
@@ -477,6 +495,17 @@ export default function DashboardClient({
                 >{opt.label}</button>
               ))}
             </div>
+            <select
+              value={sortKey}
+              onChange={(e) => setSortKey(e.target.value as typeof sortKey)}
+              className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/70 outline-none transition hover:border-white/20 hover:text-white focus:border-white/20"
+              title="Ordenar por"
+            >
+              <option value="updated">Atualizado recente</option>
+              <option value="created">Criado recente</option>
+              <option value="name">Nome (A-Z)</option>
+              <option value="views">Mais vistos</option>
+            </select>
             <button
               type="button"
               onClick={toggleSelectAllFiltered}
