@@ -10,6 +10,7 @@ import {
   Download, Upload, Pencil,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
+import { ToastProvider, useToast } from '@/components/ui/Toast';
 
 const PLAN_CREDITS_TOTAL: Record<string, number> = {
   free: 50,
@@ -38,7 +39,21 @@ type Project = {
   schema_json?: { sql?: string; tables?: unknown[] } | null;
 };
 
-export default function DashboardClient({
+export default function DashboardClient(props: {
+  user: SessionUser;
+  initialProjects: Project[];
+  isAdmin?: boolean;
+  viewCounts?: Record<number, number>;
+  viewMode?: 'active' | 'archived';
+}) {
+  return (
+    <ToastProvider>
+      <DashboardClientInner {...props} />
+    </ToastProvider>
+  );
+}
+
+function DashboardClientInner({
   user,
   initialProjects,
   isAdmin = false,
@@ -51,6 +66,7 @@ export default function DashboardClient({
   viewCounts?: Record<number, number>;
   viewMode?: 'active' | 'archived';
 }) {
+  const { error: toastError, success: toastSuccess, info: toastInfo } = useToast();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -131,14 +147,14 @@ export default function DashboardClient({
 
   const duplicate = async (id: number) => {
     const r = await fetch(`/api/projects/${id}/duplicate`, { method: 'POST' });
-    if (!r.ok) { alert('Falha ao duplicar projeto'); return; }
+    if (!r.ok) { toastError('Falha ao duplicar projeto'); return; }
     const j = await r.json().catch(() => ({}));
     if (j.project) setProjects((ps) => [j.project, ...ps]);
   };
 
   const importFromFile = async (file: File) => {
     if (file.size > 8 * 1024 * 1024) {
-      alert('Arquivo muito grande (limite: 8 MB).');
+      toastError('Arquivo muito grande (limite: 8 MB).');
       return;
     }
     let payload: unknown;
@@ -146,7 +162,7 @@ export default function DashboardClient({
       const text = await file.text();
       payload = JSON.parse(text);
     } catch {
-      alert('Arquivo inválido (não é JSON).');
+      toastError('Arquivo inválido (não é JSON).');
       return;
     }
     const r = await fetch('/api/projects/import', {
@@ -156,7 +172,7 @@ export default function DashboardClient({
     });
     if (!r.ok) {
       const j = await r.json().catch(() => ({}));
-      alert(`Falha ao importar: ${j.error || r.status}`);
+      toastError(`Falha ao importar: ${j.error || r.status}`);
       return;
     }
     const j = await r.json().catch(() => ({}));
@@ -170,9 +186,9 @@ export default function DashboardClient({
       }
       const errCount = Array.isArray(j.errors) ? j.errors.length : 0;
       if (errCount > 0) {
-        alert(`Importados ${newOnes.length}, ${errCount} com erro.`);
+        toastInfo(`Importados ${newOnes.length}, ${errCount} com erro.`);
       } else if (viewMode === 'archived') {
-        alert(`${newOnes.length} projeto${newOnes.length === 1 ? '' : 's'} importado${newOnes.length === 1 ? '' : 's'}. Volte para "Ativos" para ver.`);
+        toastSuccess(`${newOnes.length} projeto${newOnes.length === 1 ? '' : 's'} importado${newOnes.length === 1 ? '' : 's'}. Volte para "Ativos" para ver.`);
       }
       return;
     }
@@ -180,7 +196,7 @@ export default function DashboardClient({
       // New project always lands as active (is_public=false), so only show
       // it inline if we are in the active view; otherwise nudge the user.
       if (viewMode !== 'archived') setProjects((ps) => [j.project, ...ps]);
-      else alert('Projeto importado. Volte para "Ativos" para vê-lo.');
+      else toastSuccess('Projeto importado. Volte para "Ativos" para vê-lo.');
     }
   };
 
@@ -191,7 +207,7 @@ export default function DashboardClient({
       body: JSON.stringify({ archived: archive }),
     });
     if (!r.ok) {
-      alert(archive ? 'Falha ao arquivar' : 'Falha ao desarquivar');
+      toastError(archive ? 'Falha ao arquivar' : 'Falha ao desarquivar');
       return;
     }
     // Either way, the project leaves the current view (active <-> archived).
@@ -239,7 +255,7 @@ export default function DashboardClient({
         body: JSON.stringify({ ids, archived: archive }),
       });
       if (!r.ok) {
-        alert(archive ? 'Falha ao arquivar em massa' : 'Falha ao desarquivar em massa');
+        toastError(archive ? 'Falha ao arquivar em massa' : 'Falha ao desarquivar em massa');
         return;
       }
       const j = await r.json().catch(() => ({ count: 0 }));
@@ -247,7 +263,7 @@ export default function DashboardClient({
       setProjects((ps) => ps.filter((p) => !removed.has(p.id)));
       setSelected(new Set());
       if (typeof j.count === 'number' && j.count !== ids.length) {
-        alert(`${j.count} de ${ids.length} apps atualizados.`);
+        toastInfo(`${j.count} de ${ids.length} apps atualizados.`);
       }
     } finally {
       setBulkBusy(false);
@@ -265,7 +281,7 @@ export default function DashboardClient({
         body: JSON.stringify({ ids }),
       });
       if (!r.ok) {
-        alert('Falha ao exportar em massa');
+        toastError('Falha ao exportar em massa');
         return;
       }
       // Filename comes from Content-Disposition; fall back to a sane default.
@@ -303,7 +319,7 @@ export default function DashboardClient({
         body: JSON.stringify({ ids }),
       });
       if (!r.ok) {
-        alert('Falha ao excluir em massa');
+        toastError('Falha ao excluir em massa');
         return;
       }
       const j = await r.json().catch(() => ({ count: 0 }));
@@ -311,7 +327,7 @@ export default function DashboardClient({
       setProjects((ps) => ps.filter((p) => !removed.has(p.id)));
       setSelected(new Set());
       if (typeof j.count === 'number' && j.count !== ids.length) {
-        alert(`${j.count} de ${ids.length} apps excluídos.`);
+        toastInfo(`${j.count} de ${ids.length} apps excluídos.`);
       }
     } finally {
       setBulkBusy(false);
@@ -385,7 +401,7 @@ export default function DashboardClient({
         ps.map((x) => (x.id === p.id ? { ...x, name: p.name } : x)),
       );
       const j = await r.json().catch(() => ({}));
-      alert(`Falha ao renomear${j.error ? `: ${j.error}` : ''}`);
+      toastError(`Falha ao renomear${j.error ? `: ${j.error}` : ''}`);
     }
   };
 
@@ -405,7 +421,7 @@ export default function DashboardClient({
         ps.map((x) => (x.id === p.id ? { ...x, is_public: !next } : x)),
       );
       const j = await r.json().catch(() => ({}));
-      alert(`Falha ao alterar visibilidade${j.error ? `: ${j.error}` : ''}`);
+      toastError(`Falha ao alterar visibilidade${j.error ? `: ${j.error}` : ''}`);
     }
   };
 
