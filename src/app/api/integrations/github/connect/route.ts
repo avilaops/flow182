@@ -21,8 +21,7 @@ export async function GET() {
   }
 
   const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3182';
-  // Unified callback path (single URL registered in the GitHub OAuth App)
-  const redirectUri = `${appUrl.replace(/\/+$/, '')}/api/auth/github/callback`;
+  const redirectUri = `${appUrl.replace(/\/+$/, '')}/api/integrations/github/callback`;
   const state = randomBytes(24).toString('hex');
 
   cookies().set(STATE_COOKIE, state, {
