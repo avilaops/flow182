@@ -1,7 +1,7 @@
 'use client';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
@@ -52,13 +52,44 @@ export default function DashboardClient({
   viewMode?: 'active' | 'archived';
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const SORT_KEYS = ['updated', 'created', 'name', 'views'] as const;
+  type SortKey = (typeof SORT_KEYS)[number];
   const [projects, setProjects] = useState<Project[]>(initialProjects);
-  const [search, setSearch] = useState('');
-  const [templateFilter, setTemplateFilter] = useState<string>('all');
-  const [sortKey, setSortKey] = useState<'updated' | 'created' | 'name' | 'views'>('updated');
+  const [search, setSearch] = useState(() => searchParams?.get('q') ?? '');
+  const [templateFilter, setTemplateFilter] = useState<string>(
+    () => searchParams?.get('tpl') ?? 'all',
+  );
+  const [sortKey, setSortKey] = useState<SortKey>(() => {
+    const raw = searchParams?.get('sort');
+    return (SORT_KEYS as readonly string[]).includes(raw ?? '')
+      ? (raw as SortKey)
+      : 'updated';
+  });
   const [copiedId, setCopiedId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [bulkBusy, setBulkBusy] = useState(false);
+
+  // Reflect search/filter/sort into the URL (debounced for the search
+  // box so we don't push on every keystroke). Keeps unrelated query
+  // params (e.g. ?view=archived) intact.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const sp = new URLSearchParams(searchParams?.toString() ?? '');
+      const q = search.trim();
+      if (q) sp.set('q', q);
+      else sp.delete('q');
+      if (templateFilter && templateFilter !== 'all') sp.set('tpl', templateFilter);
+      else sp.delete('tpl');
+      if (sortKey && sortKey !== 'updated') sp.set('sort', sortKey);
+      else sp.delete('sort');
+      const qs = sp.toString();
+      router.replace(qs ? `${pathname}?${qs}` : pathname, { scroll: false });
+    }, 200);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, templateFilter, sortKey, pathname]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -497,7 +528,7 @@ export default function DashboardClient({
             </div>
             <select
               value={sortKey}
-              onChange={(e) => setSortKey(e.target.value as typeof sortKey)}
+              onChange={(e) => setSortKey(e.target.value as SortKey)}
               className="rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/70 outline-none transition hover:border-white/20 hover:text-white focus:border-white/20"
               title="Ordenar por"
             >
