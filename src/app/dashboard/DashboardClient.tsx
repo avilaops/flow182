@@ -318,6 +318,45 @@ export default function DashboardClient({
     }
   };
 
+  // Keyboard shortcuts on the dashboard:
+  //   Esc       → clear selection (also closes inline rename via its own onKeyDown)
+  //   Ctrl/Cmd+A → select every project currently passing the filter
+  //   Delete    → trigger bulk delete (uses the existing confirm() in bulkDelete)
+  // Shortcuts are suppressed while the user is typing in an input/textarea/
+  // contenteditable so they don't fight the search box or rename field.
+  useEffect(() => {
+    const isTyping = (el: EventTarget | null) => {
+      if (!(el instanceof HTMLElement)) return false;
+      const tag = el.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
+      if (el.isContentEditable) return true;
+      return false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (selected.size > 0) {
+          e.preventDefault();
+          clearSelection();
+        }
+        return;
+      }
+      if (isTyping(e.target)) return;
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) {
+        if (filtered.length === 0) return;
+        e.preventDefault();
+        toggleSelectAllFiltered();
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selected.size > 0 && !bulkBusy) {
+        e.preventDefault();
+        void bulkDelete();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selected, filtered, bulkBusy]);
+
   const [renamingId, setRenamingId] = useState<number | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const startRename = (p: Project) => {
