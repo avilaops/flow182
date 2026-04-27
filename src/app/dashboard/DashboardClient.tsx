@@ -130,6 +130,15 @@ export default function DashboardClient({
                 <TrendingUp className="h-4 w-4" /> Admin
               </Link>
             )}
+            {isAdmin && (
+              <Link
+                href="/dashboard/admin/top-apps"
+                className="hidden items-center gap-1.5 rounded-full bg-flow-pink/10 px-3 py-1.5 text-flow-pink hover:bg-flow-pink/20 sm:flex"
+                title="Admin: top apps por views"
+              >
+                <Eye className="h-4 w-4" /> Top apps
+              </Link>
+            )}
             <Link
               href="/dashboard/billing"
               className="hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-white/70 hover:bg-white/5 hover:text-white sm:flex"
