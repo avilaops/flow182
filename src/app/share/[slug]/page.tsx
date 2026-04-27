@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation';
 import { getPublicProjectBySlug, getProjectAuthor } from '@/modules/projects';
 import { getSessionUser } from '@/modules/auth';
+import { trackEvent } from '@/modules/analytics';
 import ShareActions from './ShareActions';
 
 export const runtime = 'nodejs';
@@ -13,6 +14,15 @@ export default async function SharePage({ params }: { params: { slug: string } }
     getProjectAuthor(data.project.id),
     getSessionUser(),
   ]);
+
+  // Telemetry: count public views, but ignore self-views from the owner
+  // to keep the dashboard signal honest.
+  if (!viewer || viewer.id !== data.project.user_id) {
+    trackEvent('share_view', {
+      userId: viewer?.id ?? null,
+      props: { projectId: data.project.id, slug: data.project.slug },
+    });
+  }
 
   return (
     <div className="flex h-screen flex-col bg-flow-bg">

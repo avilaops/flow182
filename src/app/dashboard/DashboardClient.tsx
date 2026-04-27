@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
-  LayoutGrid, Database, AlertTriangle, Zap, TrendingUp,
+  LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -39,10 +39,12 @@ export default function DashboardClient({
   user,
   initialProjects,
   isAdmin = false,
+  viewCounts = {},
 }: {
   user: SessionUser;
   initialProjects: Project[];
   isAdmin?: boolean;
+  viewCounts?: Record<number, number>;
 }) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>(initialProjects);
@@ -277,7 +279,18 @@ export default function DashboardClient({
                   )}
                 </Link>
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-white/40">
-                  <span>{new Date(p.updated_at).toLocaleDateString('pt-BR')}</span>
+                  <div className="flex items-center gap-2">
+                    <span>{new Date(p.updated_at).toLocaleDateString('pt-BR')}</span>
+                    {p.is_public && (viewCounts[p.id] ?? 0) > 0 && (
+                      <span
+                        className="flex items-center gap-1 text-white/50"
+                        title={`${viewCounts[p.id]} visualizações nos últimos 30 dias`}
+                      >
+                        <Eye className="h-3 w-3" />
+                        {viewCounts[p.id]}
+                      </span>
+                    )}
+                  </div>
                   <Link
                     href={`/app?project=${p.id}`}
                     className="flex items-center gap-1 text-white/60 hover:text-white"

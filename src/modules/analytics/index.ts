@@ -10,6 +10,7 @@ import { query } from '@/infra/db';
  *   - checkout_started, checkout_succeeded, plan_upgraded, plan_canceled
  *   - trial_ended, trial_started
  *   - portal_opened
+ *   - share_view (props: { projectId, slug })
  */
 export function trackEvent(
   name: string,
@@ -42,4 +43,28 @@ export async function getFunnelCounts(days = 30): Promise<FunnelEvent[]> {
     [days]
   );
   return rows;
+}
+
+/**
+ * Returns view counts for a list of projectIds in the last `days` days.
+ * Counts come from `share_view` events where props->>'projectId' matches.
+ * Always returns a Map keyed by projectId; missing ids = 0 views.
+ */
+export async function getViewCountsForProjects(
+  projectIds: number[],
+  days = 30
+): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  if (!projectIds.length) return out;
+  const rows = await query<{ pid: number; c: number }>(
+    `SELECT (props->>'projectId')::int AS pid, COUNT(*)::int AS c
+       FROM analytics_events
+      WHERE name = 'share_view'
+        AND occurred_at > NOW() - ($2::int || ' days')::interval
+        AND (props->>'projectId')::int = ANY($1::int[])
+      GROUP BY pid`,
+    [projectIds, days]
+  );
+  for (const r of rows) out.set(r.pid, r.c);
+  return out;
 }
