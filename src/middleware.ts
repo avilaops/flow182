@@ -11,6 +11,36 @@ import type { NextRequest } from 'next/server';
  * - XSS via inline scripts não autorizados (Content-Security-Policy)
  *
  * Importante: NÃO bloqueia requisições. Apenas decora a resposta.
+ *
+ * --------------------------------------------------------------
+ * POLÍTICA DE AUTENTICAÇÃO (Fase 02 — registro explícito)
+ * --------------------------------------------------------------
+ * A autenticação é validada PER ROUTE via `getSessionUser()` (rotas
+ * legadas) ou via `withAuth()` / `requireUser()` de `@/lib/auth-guard`
+ * (rotas novas). Decisão deliberada: o middleware do Next roda em
+ * runtime Edge e validar o JWT aqui exigiria importar `jose` para todas
+ * as requisições, incluindo assets estáticos. O custo > benefício
+ * enquanto cada rota já cobre seu próprio happy/sad path.
+ *
+ * Rotas PÚBLICAS (não exigem sessão):
+ *   - /api/health
+ *   - /api/models
+ *   - /api/waitlist
+ *   - /api/contact                 (usa sessão se houver, mas não exige)
+ *   - /api/auth/signin
+ *   - /api/auth/signup
+ *   - /api/auth/signout
+ *   - /api/auth/forgot-password
+ *   - /api/auth/reset-password
+ *   - /api/onboarding/preview
+ *   - /api/onboarding/schema
+ *
+ * Rotas WEBHOOK (auth via assinatura HMAC, não JWT):
+ *   - /api/integrations/github/webhook
+ *   - /api/integrations/github/callback   (OAuth callback do provider)
+ *
+ * Todas as demais rotas em /api/** exigem `getSessionUser()` != null.
+ * --------------------------------------------------------------
  */
 export function middleware(req: NextRequest) {
   const res = NextResponse.next();
