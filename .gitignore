@@ -11,3 +11,4 @@ out/
 .idea/
 
 tsconfig.tsbuildinfo
+*.commitmsg.tmp
