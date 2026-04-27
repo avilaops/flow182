@@ -31,6 +31,7 @@ type Project = {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  archived_at?: string | null;
   template_id?: string | null;
   blocks_json?: string[] | null;
   schema_json?: { sql?: string; tables?: unknown[] } | null;
@@ -387,7 +388,19 @@ export default function DashboardClient({
                 </Link>
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-white/40">
                   <div className="flex items-center gap-2">
-                    <span>{new Date(p.updated_at).toLocaleDateString('pt-BR')}</span>
+                    {p.archived_at ? (
+                      <span
+                        className="flex items-center gap-1 text-white/50"
+                        title={`Arquivado em ${new Date(p.archived_at).toLocaleString('pt-BR')}`}
+                      >
+                        <Archive className="h-3 w-3" />
+                        {new Date(p.archived_at).toLocaleDateString('pt-BR')}
+                      </span>
+                    ) : (
+                      <span title={`Atualizado em ${new Date(p.updated_at).toLocaleString('pt-BR')}`}>
+                        {new Date(p.updated_at).toLocaleDateString('pt-BR')}
+                      </span>
+                    )}
                     {p.is_public && (viewCounts[p.id] ?? 0) > 0 && (
                       <span
                         className="flex items-center gap-1 text-white/50"
