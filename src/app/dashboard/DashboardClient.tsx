@@ -6,6 +6,7 @@ import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
+  Archive, ArchiveRestore,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -40,11 +41,13 @@ export default function DashboardClient({
   initialProjects,
   isAdmin = false,
   viewCounts = {},
+  viewMode = 'active',
 }: {
   user: SessionUser;
   initialProjects: Project[];
   isAdmin?: boolean;
   viewCounts?: Record<number, number>;
+  viewMode?: 'active' | 'archived';
 }) {
   const router = useRouter();
   const [projects, setProjects] = useState<Project[]>(initialProjects);
@@ -78,6 +81,20 @@ export default function DashboardClient({
     if (!r.ok) { alert('Falha ao duplicar projeto'); return; }
     const j = await r.json().catch(() => ({}));
     if (j.project) setProjects((ps) => [j.project, ...ps]);
+  };
+
+  const toggleArchive = async (id: number, archive: boolean) => {
+    const r = await fetch(`/api/projects/${id}/archive`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ archived: archive }),
+    });
+    if (!r.ok) {
+      alert(archive ? 'Falha ao arquivar' : 'Falha ao desarquivar');
+      return;
+    }
+    // Either way, the project leaves the current view (active <-> archived).
+    setProjects((ps) => ps.filter((p) => p.id !== id));
   };
 
   const copyLink = async (slug: string, id: number) => {
@@ -147,10 +164,26 @@ export default function DashboardClient({
               Olá, <span className="gradient-text">{user.name || 'builder'}</span> 👋
             </h1>
             <p className="mt-1 text-sm text-white/60">
-              {projects.length === 0
+              {viewMode === 'archived'
+                ? `${projects.length} app${projects.length === 1 ? '' : 's'} arquivado${projects.length === 1 ? '' : 's'}.`
+                : projects.length === 0
                 ? 'Comece criando seu primeiro app.'
                 : `Você tem ${projects.length} app${projects.length === 1 ? '' : 's'}.`}
             </p>
+            <div className="mt-3 inline-flex rounded-full border border-white/10 bg-white/5 p-1 text-xs">
+              <Link
+                href="/dashboard"
+                className={`rounded-full px-3 py-1 transition ${viewMode === 'active' ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white'}`}
+              >
+                Ativos
+              </Link>
+              <Link
+                href="/dashboard?archived=1"
+                className={`flex items-center gap-1 rounded-full px-3 py-1 transition ${viewMode === 'archived' ? 'bg-white/10 text-white' : 'text-white/50 hover:text-white'}`}
+              >
+                <Archive className="h-3 w-3" /> Arquivados
+              </Link>
+            </div>
           </div>
           <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
             <Link
@@ -243,6 +276,17 @@ export default function DashboardClient({
                       title="Duplicar"
                     >
                       <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      onClick={() => toggleArchive(p.id, viewMode !== 'archived')}
+                      className="rounded-full p-1.5 text-white/40 opacity-0 transition hover:bg-white/10 hover:text-flow-purple group-hover:opacity-100"
+                      title={viewMode === 'archived' ? 'Desarquivar' : 'Arquivar'}
+                    >
+                      {viewMode === 'archived' ? (
+                        <ArchiveRestore className="h-3.5 w-3.5" />
+                      ) : (
+                        <Archive className="h-3.5 w-3.5" />
+                      )}
                     </button>
                     <button
                       onClick={() => remove(p.id)}

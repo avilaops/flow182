@@ -8,10 +8,15 @@ import DashboardClient from './DashboardClient';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
-export default async function DashboardPage() {
+export default async function DashboardPage({
+  searchParams,
+}: {
+  searchParams?: { archived?: string };
+}) {
   const user = await getSessionUser();
   if (!user) redirect('/signin');
-  const projects = await listUserProjects(user.id);
+  const onlyArchived = searchParams?.archived === '1';
+  const projects = await listUserProjects(user.id, { onlyArchived });
   const viewMap = await getViewCountsForProjects(projects.map((p) => p.id));
   const viewCounts: Record<number, number> = {};
   for (const [k, v] of viewMap) viewCounts[k] = v;
@@ -21,6 +26,7 @@ export default async function DashboardPage() {
       initialProjects={projects}
       isAdmin={isAdmin(user)}
       viewCounts={viewCounts}
+      viewMode={onlyArchived ? 'archived' : 'active'}
     />
   );
 }

@@ -11,6 +11,7 @@ export type Project = {
   is_public: boolean;
   created_at: string;
   updated_at: string;
+  archived_at: string | null;
   template_id: string | null;
   blocks_json: string[] | null;
   schema_json: { sql?: string; tables?: unknown[] } | null;
@@ -36,12 +37,18 @@ function makeSlug(name: string): string {
   return `${base}-${rand}`;
 }
 
-export async function listUserProjects(userId: number): Promise<Project[]> {
+export async function listUserProjects(
+  userId: number,
+  opts: { includeArchived?: boolean; onlyArchived?: boolean } = {}
+): Promise<Project[]> {
+  let where = `WHERE user_id = $1`;
+  if (opts.onlyArchived) where += ` AND archived_at IS NOT NULL`;
+  else if (!opts.includeArchived) where += ` AND archived_at IS NULL`;
   return query<Project>(
     `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
-            template_id, blocks_json, schema_json
+            archived_at, template_id, blocks_json, schema_json
        FROM projects
-      WHERE user_id = $1
+      ${where}
       ORDER BY updated_at DESC
       LIMIT 100`,
     [userId]
@@ -57,7 +64,7 @@ export async function createProject(
   const row = await queryOne<Project>(
     `INSERT INTO projects (user_id, slug, name, description)
      VALUES ($1, $2, $3, $4)
-     RETURNING id, user_id, slug, name, description, status, is_public, created_at, updated_at`,
+     RETURNING id, user_id, slug, name, description, status, is_public, created_at, updated_at, archived_at`,
     [userId, slug, name, description || null]
   );
   if (!row) throw new Error('Failed to create project');
@@ -70,7 +77,7 @@ export async function getProject(
 ): Promise<Project | null> {
   return queryOne<Project>(
     `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
-            template_id, blocks_json, schema_json
+            archived_at, template_id, blocks_json, schema_json
        FROM projects
       WHERE id = $1 AND user_id = $2`,
     [projectId, userId]
@@ -109,7 +116,7 @@ export async function updateProject(
     `UPDATE projects SET ${sets.join(', ')}
        WHERE id = $${i++} AND user_id = $${i}
        RETURNING id, user_id, slug, name, description, status, is_public, created_at, updated_at,
-                 template_id, blocks_json, schema_json`,
+                 archived_at, template_id, blocks_json, schema_json`,
     vals
   );
 }
@@ -120,6 +127,28 @@ export async function deleteProject(userId: number, projectId: number): Promise<
     [projectId, userId]
   );
   return r.length > 0;
+}
+
+/**
+ * Soft-archive (or unarchive) a project. Sets archived_at = NOW() / NULL.
+ * Keeps all data (HTML, files, deployments) and only hides from the
+ * default dashboard listing.
+ */
+export async function setProjectArchived(
+  userId: number,
+  projectId: number,
+  archived: boolean
+): Promise<Project | null> {
+  return queryOne<Project>(
+    `UPDATE projects
+        SET archived_at = ${archived ? 'NOW()' : 'NULL'},
+            updated_at = NOW()
+      WHERE id = $1 AND user_id = $2
+      RETURNING id, user_id, slug, name, description, status, is_public,
+                created_at, updated_at, archived_at,
+                template_id, blocks_json, schema_json`,
+    [projectId, userId]
+  );
 }
 
 export async function listMessages(projectId: number): Promise<ChatMessageRow[]> {
@@ -193,7 +222,7 @@ export async function forkPublicProject(
 ): Promise<Project | null> {
   const src = await queryOne<Project>(
     `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
-            template_id, blocks_json, schema_json
+            archived_at, template_id, blocks_json, schema_json
        FROM projects WHERE slug = $1 AND is_public = TRUE`,
     [slug]
   );
@@ -280,7 +309,8 @@ export async function getPublicProjectBySlug(
   slug: string
 ): Promise<{ project: Project; html: string | null } | null> {
   const project = await queryOne<Project>(
-    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at
+    `SELECT id, user_id, slug, name, description, status, is_public, created_at, updated_at,
+            archived_at
        FROM projects WHERE slug = $1 AND is_public = TRUE`,
     [slug]
   );
