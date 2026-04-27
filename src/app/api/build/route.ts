@@ -1,20 +1,30 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { DEFAULT_MODEL_ID, OLLAMA_MODEL, ollamaChatCompletion } from '@/lib/ollama';
 import { getSessionUser } from '@/lib/auth';
 import { query } from '@/lib/db';
 import {
   appendMessage,
-  createProject,
+  createProjectWithSeed,
   getProject,
   saveHtml,
   updateProject,
-} from '@/lib/projects';
-import { guardInput, guardOutput, type GuardFlag } from '@/lib/llm-guard';
+} from '@/lib/services/projectService';
+import {
+  runChatCompletion,
+  logCall,
+  MODEL_ID,
+  MODEL_NAME,
+} from '@/lib/services/llmService';
+import { UpstreamError } from '@/lib/errors';
+import { guardInput, type GuardFlag } from '@/lib/llm-guard';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { logLlmCall } from '@/lib/llm-log';
 import { renderBlocksForPrompt } from '@/lib/builder/blocks';
 import { getTemplate } from '@/lib/builder/templates';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -68,26 +78,27 @@ export async function POST(req: NextRequest) {
   let tokens: number | null = null;
 
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
 
   // Rate limit BEFORE doing any expensive work.
   const rl = await rateLimit(`build:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
-    await logLlmCall({
+    await logCall({
       userId: user.id, projectId: null, model: null,
       promptChars: 0, responseChars: 0, tokens: null,
       latencyMs: Date.now() - startedAt,
       status: 'rate_limited',
       flags: [], error: null,
     });
-    return NextResponse.json(
-      { error: `Muitas requisições. Tente novamente em ${rl.resetIn}s.` },
-      { status: 429, headers: rateLimitHeaders(rl) }
+    return apiFail(
+      `Muitas requisições. Tente novamente em ${rl.resetIn}s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
 
   if (user.credits <= 0) {
-    return NextResponse.json({ error: 'Créditos esgotados. Faça upgrade.' }, { status: 402 });
+    return apiFail('Créditos esgotados. Faça upgrade.', 402, { code: 'NO_CREDITS' });
   }
 
   try {
@@ -98,16 +109,17 @@ export async function POST(req: NextRequest) {
     const guarded = guardInput(messages);
     if (!guarded.ok) {
       guarded.flags.forEach(f => flags.add(f));
-      await logLlmCall({
+      await logCall({
         userId: user.id, projectId: null, model: null,
         promptChars: 0, responseChars: 0, tokens: null,
         latencyMs: Date.now() - startedAt,
         status: 'rejected', flags: Array.from(flags),
         error: guarded.reason,
       });
-      return NextResponse.json(
-        { error: guarded.reason },
-        { status: 400, headers: rateLimitHeaders(rl) }
+      return apiFail(
+        guarded.reason,
+        400,
+        { code: 'VALIDATION', headers: rateLimitHeaders(rl) },
       );
     }
     guarded.flags.forEach(f => flags.add(f));
@@ -115,10 +127,8 @@ export async function POST(req: NextRequest) {
 
     const lastUser = [...guarded.messages].reverse().find(m => m.role === 'user')!;
     // Política single-model: ignoramos qualquer `model` enviado pelo cliente.
-    // Toda chamada de LLM passa pelo Ollama local com o modelo configurado
-    // em `OLLAMA_MODEL` (ver src/lib/ollama.ts e .env).
     void model;
-    usedModel = DEFAULT_MODEL_ID;
+    usedModel = MODEL_ID;
 
     // ---- Project resolution -------------------------------------------
     let existingProject: Awaited<ReturnType<typeof getProject>> | null = null;
@@ -131,15 +141,13 @@ export async function POST(req: NextRequest) {
     }
     if (!projectId) {
       const name = deriveProjectName(lastUser.content);
-      const proj = await createProject(user.id, name);
+      const proj = await createProjectWithSeed(user.id, name);
       projectId = proj.id;
     }
 
     await appendMessage(projectId, 'user', lastUser.content);
 
     // ---- Builder meta context (template/blocks/schema) -----------------
-    // When refining an existing project that was created via /onboarding,
-    // remind the model of the original contract so it doesn't drift.
     let builderContextMsg: string | null = null;
     if (existingProject) {
       const tplId = existingProject.template_id;
@@ -175,41 +183,31 @@ export async function POST(req: NextRequest) {
       ...compact,
     ];
 
-    let reply: string;
-
+    let llm;
     try {
-      const out = await ollamaChatCompletion({
-        model: OLLAMA_MODEL,
-        messages: baseMessages,
-        temperature: 0.6,
-        max_tokens: 4000,
-      });
-      reply = out.content;
-      tokens = out.total_tokens;
+      llm = await runChatCompletion({ messages: baseMessages, temperature: 0.6, maxTokens: 4000 });
     } catch (err: any) {
-      console.error('[api/build] Ollama call failed:', err?.message || err);
-      await logLlmCall({
+      const isUpstream = err instanceof UpstreamError;
+      console.error('[api/build] LLM call failed:', err?.message || err);
+      await logCall({
         userId: user.id, projectId, model: usedModel,
         promptChars, responseChars, tokens,
         latencyMs: Date.now() - startedAt,
         status: 'error', flags: Array.from(flags),
-        error: `ollama_unavailable: ${String(err?.message || err)}`,
+        error: String(err?.message || err),
       });
-      return NextResponse.json(
-        {
-          error:
-            'O modelo local (Ollama) não está disponível no momento. ' +
-            'Verifique se o serviço Ollama está rodando e o modelo ' +
-            `\`${OLLAMA_MODEL}\` foi baixado (\`ollama pull ${OLLAMA_MODEL}\`).`,
-        },
-        { status: 503, headers: rateLimitHeaders(rl) }
+      return apiFail(
+        isUpstream
+          ? `O modelo local (Ollama) não está disponível no momento. Verifique se o serviço Ollama está rodando e o modelo \`${MODEL_NAME}\` foi baixado (\`ollama pull ${MODEL_NAME}\`).`
+          : 'Não foi possível gerar a resposta agora. Tente novamente.',
+        isUpstream ? 503 : 500,
+        { code: isUpstream ? 'UPSTREAM' : 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
       );
     }
 
-    // ---- Output guard --------------------------------------------------
-    const safe = guardOutput(reply);
-    safe.flags.forEach(f => flags.add(f));
-    reply = safe.text;
+    const reply = llm.reply;
+    tokens = llm.tokens;
+    llm.flags.forEach(f => flags.add(f));
     responseChars = reply.length;
 
     const html = extractHtml(reply);
@@ -228,7 +226,7 @@ export async function POST(req: NextRequest) {
 
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
-    await logLlmCall({
+    await logCall({
       userId: user.id, projectId, model: usedModel,
       promptChars, responseChars, tokens,
       latencyMs: Date.now() - startedAt,
@@ -236,22 +234,23 @@ export async function POST(req: NextRequest) {
       error: null,
     });
 
-    return NextResponse.json(
+    return apiOkLegacy(
       { reply, project_id: projectId, html, model: usedModel },
-      { headers: rateLimitHeaders(rl) }
+      { headers: rateLimitHeaders(rl) },
     );
   } catch (e: any) {
     console.error('[api/build]', e);
-    await logLlmCall({
+    await logCall({
       userId: user.id, projectId, model: usedModel,
       promptChars, responseChars, tokens,
       latencyMs: Date.now() - startedAt,
       status: 'error', flags: Array.from(flags),
       error: String(e?.message || e),
     });
-    return NextResponse.json(
-      { error: 'Não foi possível gerar a resposta agora. Tente novamente.' },
-      { status: 500, headers: rateLimitHeaders(rl) }
+    return apiFail(
+      'Não foi possível gerar a resposta agora. Tente novamente.',
+      500,
+      { code: 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
     );
   }
 }

@@ -1,6 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { duplicateProject } from '@/lib/projects';
+import { cloneProject } from '@/lib/services/projectService';
+import { BaseAppError } from '@/lib/errors';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,10 +22,14 @@ export async function POST(
   { params }: { params: { id: string } },
 ) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
-  const cloned = await duplicateProject(user.id, id);
-  if (!cloned) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  return NextResponse.json({ project: cloned });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
+  try {
+    const cloned = await cloneProject(user.id, id);
+    return apiOkLegacy({ project: cloned });
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e);
+    throw e;
+  }
 }

@@ -1,6 +1,7 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { classify } from '@/lib/builder/pipeline';
 import type { OnboardingAnswers } from '@/lib/builder/questionnaire';
+import { apiOkLegacy, apiFail } from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -23,15 +24,12 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => ({}));
     const answers = (body?.answers ?? {}) as OnboardingAnswers;
     const c = classify(answers);
-    return NextResponse.json({
+    return apiOkLegacy({
       templateId: c.templateId,
       blocks: c.blocks,
       schema: c.schema,
     });
   } catch (e: any) {
-    return NextResponse.json(
-      { error: String(e?.message || e) },
-      { status: 400 },
-    );
+    return apiFail(String(e?.message || e), 400, { code: 'VALIDATION' });
   }
 }

@@ -6,16 +6,39 @@ import { NextResponse } from 'next/server';
  *   { success: true,  data: T }
  *   { success: false, error: string, code?: string }
  *
- * Uso:
+ * Uso (rotas NOVAS / greenfield):
  *   import { apiOk, apiFail } from '@/lib/api-response';
  *   return apiOk({ projects });
  *   return apiFail('unauthenticated', 401);
  *
- * Rotas LEGADAS (criadas antes deste helper) ainda retornam shapes
- * variados como { ok: true }, { error }, { project }, { projects }, etc.
- * Manter compatibilidade até refator coordenado com frontend (Fase 02).
+ * ────────────────────────────────────────────────────────────────────────
+ * ESTRATÉGIA DE TRANSIÇÃO (Phase 03 — DUAL-SHAPE) — IMPORTANTE
+ * ────────────────────────────────────────────────────────────────────────
+ * O frontend (BuilderClient, DashboardClient, OnboardingClient, etc.) ainda
+ * lê chaves "legadas" no top-level do JSON: `{ projects }`, `{ project }`,
+ * `{ versions }`, `{ html, reply }`, `{ ok: true }`, `{ logs }`, etc.
  *
- * Rotas NOVAS devem usar apiOk / apiFail.
+ * Migrar tudo para `{ success, data }` num PR só quebraria a UI. Por isso,
+ * routes refatoradas na Phase 03 emitem AMBOS os shapes ao mesmo tempo:
+ *
+ *   {
+ *     success: true,
+ *     ...legacy,                  // chaves originais no top-level
+ *     data: { ...legacy }         // mesma payload sob `data`
+ *   }
+ *
+ * O helper `apiOkLegacy(legacy)` faz exatamente isso. O frontend antigo
+ * lê `body.projects` / `body.project` / etc. e funciona; o frontend NOVO
+ * (Phase 03b/04) lerá `body.data.projects` / `body.data.project`.
+ *
+ * Para erros, usamos `apiFail` que já é compatível com o legado: a chave
+ * `error: string` continua presente no top-level, e ganha apenas
+ * `success: false` e `code`. Frontend antigo que faz `if (body.error)`
+ * continua funcionando.
+ *
+ * Quando todo o frontend estiver lendo `data` (Phase 04), o `apiOkLegacy`
+ * pode ser removido e as routes voltarão a usar `apiOk` direto.
+ * ────────────────────────────────────────────────────────────────────────
  */
 
 export type ApiSuccess<T> = { success: true; data: T };
@@ -24,6 +47,29 @@ export type ApiResponse<T> = ApiSuccess<T> | ApiError;
 
 export function apiOk<T>(data: T, init?: ResponseInit): NextResponse<ApiSuccess<T>> {
   return NextResponse.json({ success: true, data }, init);
+}
+
+/**
+ * Dual-shape helper. Usado em rotas legadas durante Phase 03.
+ *
+ * Recebe o objeto "legado" (e.g. `{ projects }`, `{ project, messages, html }`)
+ * e devolve `{ success: true, ...legacy, data: opts.data ?? legacy }`.
+ * Use `opts.data` quando o legado tiver shape diferente do que queremos
+ * expor sob `data` (raro).
+ */
+export function apiOkLegacy<TLegacy extends Record<string, unknown>>(
+  legacy: TLegacy,
+  opts?: { headers?: HeadersInit; status?: number; data?: unknown },
+): NextResponse {
+  const body = {
+    success: true as const,
+    ...legacy,
+    data: opts?.data ?? legacy,
+  };
+  return NextResponse.json(body, {
+    status: opts?.status,
+    headers: opts?.headers,
+  });
 }
 
 export function apiFail(
@@ -57,4 +103,17 @@ export function apiRateLimited(
 
 export function apiServerError(message: string = 'internal error'): NextResponse<ApiError> {
   return apiFail(message, 500, { code: 'SERVER_ERROR' });
+}
+
+/**
+ * Mapeia uma instância de `BaseAppError` (de `@/lib/errors`) para a resposta
+ * HTTP usando shape padrão `{ success: false, error, code }`.
+ * Use em catch blocks de route handlers refatorados na Phase 03.
+ */
+export function apiFromAppError(err: {
+  message: string;
+  code: string;
+  status: number;
+}, headers?: HeadersInit): NextResponse<ApiError> {
+  return apiFail(err.message, err.status, { code: err.code, headers });
 }

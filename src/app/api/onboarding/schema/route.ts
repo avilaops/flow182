@@ -1,7 +1,7 @@
-import { NextResponse } from 'next/server';
 import { QUESTIONS } from '@/lib/builder/questionnaire';
 import { listTemplates } from '@/lib/builder/templates';
 import { listBlocks } from '@/lib/builder/blocks';
+import { apiOkLegacy } from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,7 +13,7 @@ export const dynamic = 'force-dynamic';
  * Permite que a UI seja totalmente data-driven.
  */
 export async function GET() {
-  return NextResponse.json({
+  return apiOkLegacy({
     questions: QUESTIONS,
     templates: listTemplates().map(t => ({
       id: t.id,

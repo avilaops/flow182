@@ -1,7 +1,18 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { appendMessage, getProjectVersion, saveHtml } from '@/lib/projects';
+import {
+  appendMessage,
+  getVersionOrThrow,
+  saveHtml,
+} from '@/lib/services/projectService';
+import { BaseAppError } from '@/lib/errors';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -19,28 +30,29 @@ export async function POST(
   { params }: { params: { id: string; versionId: string } },
 ) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
 
   const projectId = parseId(params.id);
   const versionId = parseId(params.versionId);
   if (!projectId || !versionId) {
-    return NextResponse.json({ error: 'bad id' }, { status: 400 });
+    return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
   }
 
   const rl = await rateLimit(`revert:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
-    return NextResponse.json(
-      { error: `Muitas reversões. Tente em ${rl.resetIn}s.` },
-      { status: 429, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      `Muitas reversões. Tente em ${rl.resetIn}s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
 
-  const version = await getProjectVersion(user.id, projectId, versionId);
-  if (!version) {
-    return NextResponse.json(
-      { error: 'not found' },
-      { status: 404, headers: rateLimitHeaders(rl) },
-    );
+  let version;
+  try {
+    version = await getVersionOrThrow(user.id, projectId, versionId);
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e, rateLimitHeaders(rl));
+    throw e;
   }
 
   const note = `reverteu para versão #${versionId}`;
@@ -53,7 +65,7 @@ export async function POST(
     `Revertido para versão #${versionId} (criada em ${created})`,
   );
 
-  return NextResponse.json(
+  return apiOkLegacy(
     { ok: true, html: version.html },
     { headers: rateLimitHeaders(rl) },
   );

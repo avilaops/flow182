@@ -9,6 +9,7 @@ import {
 } from './api-response';
 import { rateLimit, rateLimitHeaders, type RateLimitResult } from './rate-limit';
 import { NextResponse } from 'next/server';
+import { BaseAppError } from './errors';
 
 /**
  * auth-guard.ts — Phase 02 (Padronização de Autenticação)
@@ -34,15 +35,14 @@ import { NextResponse } from 'next/server';
  * sessão válida. Carrega `code` e `status` HTTP esperados, para que
  * camadas superiores possam mapear sem inspecionar a string da mensagem.
  */
-export class AuthError extends Error {
+export class AuthError extends BaseAppError {
   public readonly code: 'UNAUTHENTICATED' | 'FORBIDDEN';
-  public readonly status: number;
 
   constructor(code: 'UNAUTHENTICATED' | 'FORBIDDEN' = 'UNAUTHENTICATED', message?: string) {
-    super(message ?? code.toLowerCase());
+    const status = code === 'UNAUTHENTICATED' ? 401 : 403;
+    super(code, message ?? code.toLowerCase(), status);
     this.name = 'AuthError';
     this.code = code;
-    this.status = code === 'UNAUTHENTICATED' ? 401 : 403;
   }
 }
 

@@ -1,27 +1,23 @@
-import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { getGitHubIntegration, deleteGitHubIntegration } from '@/lib/github';
+import {
+  getGithubStatus,
+  disconnectGithub,
+} from '@/lib/services/integrationService';
+import { apiOkLegacy, apiUnauthenticated } from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  const row = await getGitHubIntegration(user.id);
-  if (!row) return NextResponse.json({ connected: false });
-  return NextResponse.json({
-    connected: true,
-    login: row.external_login,
-    scopes: row.scopes,
-    connected_at: row.created_at,
-    metadata: row.metadata,
-  });
+  if (!user) return apiUnauthenticated();
+  const status = await getGithubStatus(user.id);
+  return apiOkLegacy(status as unknown as Record<string, unknown>);
 }
 
 export async function DELETE() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthorized' }, { status: 401 });
-  await deleteGitHubIntegration(user.id);
-  return NextResponse.json({ ok: true });
+  if (!user) return apiUnauthenticated();
+  await disconnectGithub(user.id);
+  return apiOkLegacy({ ok: true });
 }

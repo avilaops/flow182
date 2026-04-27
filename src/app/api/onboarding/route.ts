@@ -1,14 +1,23 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { OLLAMA_MODEL, ollamaChatCompletion } from '@/lib/ollama';
+import {
+  appendMessage,
+  createProjectWithSeed,
+  saveBuilderMeta,
+  saveHtml,
+} from '@/lib/services/projectService';
+import { runChatCompletion, logCall, MODEL_ID } from '@/lib/services/llmService';
+import { UpstreamError } from '@/lib/errors';
 import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { appendMessage, createProject, saveBuilderMeta, saveHtml } from '@/lib/projects';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
-import { logLlmCall } from '@/lib/llm-log';
-import { guardOutput } from '@/lib/llm-guard';
 import { classify, buildPromptFromClassifier } from '@/lib/builder/pipeline';
 import type { OnboardingAnswers } from '@/lib/builder/questionnaire';
 import { query } from '@/lib/db';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -38,17 +47,18 @@ export async function POST(req: NextRequest) {
   const startedAt = Date.now();
 
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
 
   const rl = await rateLimit(`onboarding:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
-    return NextResponse.json(
-      { error: `Muitas requisições. Tente novamente em ${rl.resetIn}s.` },
-      { status: 429, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      `Muitas requisições. Tente novamente em ${rl.resetIn}s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
   if (user.credits <= 0) {
-    return NextResponse.json({ error: 'Créditos esgotados.' }, { status: 402 });
+    return apiFail('Créditos esgotados.', 402, { code: 'NO_CREDITS' });
   }
 
   let projectId: number | null = null;
@@ -62,9 +72,10 @@ export async function POST(req: NextRequest) {
     const answers = (body?.answers ?? {}) as OnboardingAnswers;
 
     if (!answers.project_type) {
-      return NextResponse.json(
-        { error: 'project_type é obrigatório' },
-        { status: 400, headers: rateLimitHeaders(rl) },
+      return apiFail(
+        'project_type é obrigatório',
+        400,
+        { code: 'VALIDATION', headers: rateLimitHeaders(rl) },
       );
     }
 
@@ -75,7 +86,7 @@ export async function POST(req: NextRequest) {
     promptChars = userPrompt.length;
 
     const projectName = answers.name?.trim() || 'Novo App';
-    const proj = await createProject(user.id, projectName);
+    const proj = await createProjectWithSeed(user.id, projectName);
     projectId = proj.id;
     await saveBuilderMeta(projectId, {
       templateId: classifier.templateId,
@@ -85,22 +96,20 @@ export async function POST(req: NextRequest) {
     await appendMessage(projectId, 'user', userPrompt);
 
     // 3) chama LLM
-    let reply = '';
+    let llm;
     try {
-      const out = await ollamaChatCompletion({
-        model: OLLAMA_MODEL,
+      llm = await runChatCompletion({
         messages: [
           { role: 'system', content: SYSTEM_PROMPT_BUILDER },
           { role: 'user', content: userPrompt },
         ],
         temperature: 0.5,
-        max_tokens: 4000,
+        maxTokens: 4000,
       });
-      reply = out.content;
-      tokens = out.total_tokens;
-      usedModel = `ollama:${OLLAMA_MODEL}`;
+      usedModel = MODEL_ID;
     } catch (err: any) {
-      await logLlmCall({
+      const isUpstream = err instanceof UpstreamError;
+      await logCall({
         userId: user.id,
         projectId,
         model: usedModel,
@@ -110,19 +119,19 @@ export async function POST(req: NextRequest) {
         latencyMs: Date.now() - startedAt,
         status: 'error',
         flags: [],
-        error: `ollama_unavailable: ${String(err?.message || err)}`,
+        error: String(err?.message || err),
       });
-      return NextResponse.json(
-        {
-          error:
-            'Modelo indisponível no momento. Verifique OLLAMA_BASE_URL/OLLAMA_API_KEY.',
-        },
-        { status: 503, headers: rateLimitHeaders(rl) },
+      return apiFail(
+        isUpstream
+          ? 'Modelo indisponível no momento. Verifique OLLAMA_BASE_URL/OLLAMA_API_KEY.'
+          : 'Não foi possível gerar o app agora.',
+        isUpstream ? 503 : 500,
+        { code: isUpstream ? 'UPSTREAM' : 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
       );
     }
 
-    const safe = guardOutput(reply);
-    reply = safe.text;
+    const reply = llm.reply;
+    tokens = llm.tokens;
     responseChars = reply.length;
     const html = extractHtml(reply);
 
@@ -131,7 +140,7 @@ export async function POST(req: NextRequest) {
 
     await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
-    await logLlmCall({
+    await logCall({
       userId: user.id,
       projectId,
       model: usedModel,
@@ -140,11 +149,11 @@ export async function POST(req: NextRequest) {
       tokens,
       latencyMs: Date.now() - startedAt,
       status: 'ok',
-      flags: Array.from(safe.flags),
+      flags: llm.flags,
       error: null,
     });
 
-    return NextResponse.json(
+    return apiOkLegacy(
       {
         project_id: projectId,
         html,
@@ -156,7 +165,7 @@ export async function POST(req: NextRequest) {
     );
   } catch (e: any) {
     console.error('[api/onboarding]', e);
-    await logLlmCall({
+    await logCall({
       userId: user.id,
       projectId,
       model: usedModel,
@@ -168,9 +177,10 @@ export async function POST(req: NextRequest) {
       flags: [],
       error: String(e?.message || e),
     });
-    return NextResponse.json(
-      { error: 'Não foi possível gerar o app agora.' },
-      { status: 500, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      'Não foi possível gerar o app agora.',
+      500,
+      { code: 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
     );
   }
 }

@@ -1,16 +1,21 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import {
-  getProject,
+  getProjectBundle,
   updateProject,
   deleteProject,
-  listMessages,
-  getLatestHtml,
-} from '@/lib/projects';
+} from '@/lib/services/projectService';
+import { BaseAppError } from '@/lib/errors';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { getBlock } from '@/lib/builder/blocks';
 import { getTemplate } from '@/lib/builder/templates';
 import { renderSql, type SchemaTable, type SchemaColumn } from '@/lib/builder/schema-generator';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -123,30 +128,31 @@ function validateSchemaJson(input: unknown): SchemaValidationResult {
 
 export async function GET(_req: NextRequest, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
-  const project = await getProject(user.id, id);
-  if (!project) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  const [messages, html] = await Promise.all([
-    listMessages(id),
-    getLatestHtml(id),
-  ]);
-  return NextResponse.json({ project, messages, html });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
+  try {
+    const bundle = await getProjectBundle(user.id, id);
+    return apiOkLegacy({ project: bundle.project, messages: bundle.messages, html: bundle.html });
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e);
+    throw e;
+  }
 }
 
 export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
   const rl = await rateLimit(`project:write:${user.id}`, 60, 60);
   if (!rl.ok) {
-    return NextResponse.json(
-      { error: `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.` },
-      { status: 429, headers: rateLimitHeaders(rl) }
+    return apiFail(
+      `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
   const body = await req.json().catch(() => ({}));
 
   // Validate template_id (must exist in registry, or null to clear).
@@ -155,7 +161,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     template_id = null;
   } else if (typeof body?.template_id === 'string') {
     if (!getTemplate(body.template_id)) {
-      return NextResponse.json({ error: 'template_id inválido' }, { status: 400 });
+      return apiFail('template_id inválido', 400, { code: 'VALIDATION' });
     }
     template_id = body.template_id;
   }
@@ -166,12 +172,12 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     blocks = null;
   } else if (Array.isArray(body?.blocks)) {
     if (body.blocks.length > 20) {
-      return NextResponse.json({ error: 'blocks: máximo 20' }, { status: 400 });
+      return apiFail('blocks: máximo 20', 400, { code: 'VALIDATION' });
     }
     const cleaned: string[] = [];
     for (const b of body.blocks) {
       if (typeof b !== 'string' || !getBlock(b)) {
-        return NextResponse.json({ error: `bloco inválido: ${b}` }, { status: 400 });
+        return apiFail(`bloco inválido: ${b}`, 400, { code: 'VALIDATION' });
       }
       if (!cleaned.includes(b)) cleaned.push(b);
     }
@@ -182,7 +188,7 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
   let schema: { tables: SchemaTable[]; sql: string } | null | undefined = undefined;
   if (body && Object.prototype.hasOwnProperty.call(body, 'schema_json')) {
     const r = validateSchemaJson(body.schema_json);
-    if (!r.ok) return NextResponse.json({ error: r.error }, { status: 400 });
+    if (!r.ok) return apiFail(r.error, 400, { code: 'VALIDATION' });
     schema = r.value;
   }
 
@@ -194,23 +200,24 @@ export async function PATCH(req: NextRequest, { params }: { params: { id: string
     blocks,
     schema,
   });
-  if (!project) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  return NextResponse.json({ project });
+  if (!project) return apiFail('not found', 404, { code: 'NOT_FOUND' });
+  return apiOkLegacy({ project });
 }
 
 export async function DELETE(_req: NextRequest, { params }: { params: { id: string } }) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
   const rl = await rateLimit(`project:write:${user.id}`, 60, 60);
   if (!rl.ok) {
-    return NextResponse.json(
-      { error: `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.` },
-      { status: 429, headers: rateLimitHeaders(rl) }
+    return apiFail(
+      `Muitas alterações. Tente novamente em ${Math.ceil(rl.resetIn)} s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
   const ok = await deleteProject(user.id, id);
-  if (!ok) return NextResponse.json({ error: 'not found' }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  if (!ok) return apiFail('not found', 404, { code: 'NOT_FOUND' });
+  return apiOkLegacy({ ok: true });
 }

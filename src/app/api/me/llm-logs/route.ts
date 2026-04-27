@@ -1,6 +1,6 @@
-import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { query } from '@/lib/db';
+import { listOwnLlmLogs } from '@/lib/services/userService';
+import { apiOkLegacy, apiUnauthenticated } from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -11,28 +11,7 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
-
-  const rows = await query<{
-    id: string;
-    project_id: number | null;
-    model: string | null;
-    prompt_chars: number;
-    response_chars: number;
-    tokens: number | null;
-    latency_ms: number;
-    status: string;
-    flags: string[];
-    created_at: string;
-  }>(
-    `SELECT id, project_id, model, prompt_chars, response_chars, tokens,
-            latency_ms, status, flags, created_at
-     FROM llm_logs
-     WHERE user_id = $1
-     ORDER BY created_at DESC
-     LIMIT 50`,
-    [user.id]
-  );
-
-  return NextResponse.json({ logs: rows });
+  if (!user) return apiUnauthenticated();
+  const logs = await listOwnLlmLogs(user.id, 50);
+  return apiOkLegacy({ logs });
 }

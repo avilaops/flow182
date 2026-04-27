@@ -1,15 +1,24 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { query } from '@/lib/db';
-import { getProject, saveHtml, appendMessage } from '@/lib/projects';
+import {
+  getProjectOrThrow,
+  saveHtml,
+  appendMessage,
+} from '@/lib/services/projectService';
+import { runChatCompletion, logCall, MODEL_ID } from '@/lib/services/llmService';
+import { BaseAppError, UpstreamError } from '@/lib/errors';
 import { rateLimit, rateLimitHeaders } from '@/lib/rate-limit';
 import { SYSTEM_PROMPT_BUILDER } from '@/lib/groq';
-import { ollamaChatCompletion, OLLAMA_MODEL, DEFAULT_MODEL_ID } from '@/lib/ollama';
-import { guardOutput, type GuardFlag } from '@/lib/llm-guard';
-import { logLlmCall } from '@/lib/llm-log';
-import { getTemplate } from '@/lib/builder/templates';
 import { composePrompt } from '@/lib/builder/pipeline';
+import { getTemplate } from '@/lib/builder/templates';
 import type { BlockId } from '@/lib/builder/blocks';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -33,38 +42,44 @@ export async function POST(
   { params }: { params: { id: string } },
 ) {
   const startedAt = Date.now();
-  const flags = new Set<GuardFlag>();
   let promptChars = 0;
   let responseChars = 0;
   let tokens: number | null = null;
 
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
 
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
 
   const rl = await rateLimit(`rebuild:user:${user.id}`, RL_MAX, RL_WINDOW);
   if (!rl.ok) {
-    return NextResponse.json(
-      { error: `Muitas regenerações. Tente em ${rl.resetIn}s.` },
-      { status: 429, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      `Muitas regenerações. Tente em ${rl.resetIn}s.`,
+      429,
+      { code: 'RATE_LIMITED', headers: rateLimitHeaders(rl) },
     );
   }
 
   if (user.credits <= 0) {
-    return NextResponse.json({ error: 'Créditos esgotados. Faça upgrade.' }, { status: 402 });
+    return apiFail('Créditos esgotados. Faça upgrade.', 402, { code: 'NO_CREDITS' });
   }
 
-  const project = await getProject(user.id, id);
-  if (!project) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  let project;
+  try {
+    project = await getProjectOrThrow(user.id, id);
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e, rateLimitHeaders(rl));
+    throw e;
+  }
 
   const tplId = project.template_id;
   const blocks = (Array.isArray(project.blocks_json) ? project.blocks_json : []) as BlockId[];
   if (!tplId || !blocks.length) {
-    return NextResponse.json(
-      { error: 'Projeto sem contrato (template/blocos). Edite na aba Modelo de dados antes de regenerar.' },
-      { status: 400, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      'Projeto sem contrato (template/blocos). Edite na aba Modelo de dados antes de regenerar.',
+      400,
+      { code: 'VALIDATION', headers: rateLimitHeaders(rl) },
     );
   }
 
@@ -92,34 +107,28 @@ export async function POST(
 
   await appendMessage(id, 'user', `[Regenerar do contrato] template=${tpl.id}, blocos=${blocks.join(',')}`);
 
-  let reply: string;
+  let llm;
   try {
-    const out = await ollamaChatCompletion({
-      model: OLLAMA_MODEL,
-      messages: baseMessages,
-      temperature: 0.6,
-      max_tokens: 4000,
-    });
-    reply = out.content;
-    tokens = out.total_tokens;
+    llm = await runChatCompletion({ messages: baseMessages, temperature: 0.6, maxTokens: 4000 });
   } catch (err: any) {
-    console.error('[api/rebuild] Ollama failed:', err?.message || err);
-    await logLlmCall({
-      userId: user.id, projectId: id, model: DEFAULT_MODEL_ID,
+    const isUpstream = err instanceof UpstreamError;
+    console.error('[api/rebuild] LLM failed:', err?.message || err);
+    await logCall({
+      userId: user.id, projectId: id, model: MODEL_ID,
       promptChars, responseChars, tokens,
       latencyMs: Date.now() - startedAt,
-      status: 'error', flags: Array.from(flags),
-      error: `ollama_unavailable: ${String(err?.message || err)}`,
+      status: 'error', flags: [],
+      error: String(err?.message || err),
     });
-    return NextResponse.json(
-      { error: 'Modelo indisponível agora. Tente novamente em instantes.' },
-      { status: 503, headers: rateLimitHeaders(rl) },
+    return apiFail(
+      isUpstream ? 'Modelo indisponível agora. Tente novamente em instantes.' : 'Falha ao gerar.',
+      isUpstream ? 503 : 500,
+      { code: isUpstream ? 'UPSTREAM' : 'SERVER_ERROR', headers: rateLimitHeaders(rl) },
     );
   }
 
-  const safe = guardOutput(reply);
-  safe.flags.forEach((f) => flags.add(f));
-  reply = safe.text;
+  const reply = llm.reply;
+  tokens = llm.tokens;
   responseChars = reply.length;
 
   const html = extractHtml(reply);
@@ -128,15 +137,15 @@ export async function POST(
 
   await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
 
-  await logLlmCall({
-    userId: user.id, projectId: id, model: DEFAULT_MODEL_ID,
+  await logCall({
+    userId: user.id, projectId: id, model: MODEL_ID,
     promptChars, responseChars, tokens,
     latencyMs: Date.now() - startedAt,
-    status: 'ok', flags: Array.from(flags),
+    status: 'ok', flags: llm.flags,
     error: null,
   });
 
-  return NextResponse.json(
+  return apiOkLegacy(
     { project_id: id, html, reply },
     { headers: rateLimitHeaders(rl) },
   );

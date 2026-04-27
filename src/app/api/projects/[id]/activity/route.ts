@@ -1,7 +1,14 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { getProject } from '@/lib/projects';
+import { getProjectOrThrow } from '@/lib/services/projectService';
 import { listProjectLlmCalls } from '@/lib/llm-log';
+import { BaseAppError } from '@/lib/errors';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -16,11 +23,15 @@ export async function GET(
   { params }: { params: { id: string } },
 ) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
-  const project = await getProject(user.id, id);
-  if (!project) return NextResponse.json({ error: 'not found' }, { status: 404 });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
+  try {
+    await getProjectOrThrow(user.id, id);
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e);
+    throw e;
+  }
   const calls = await listProjectLlmCalls(user.id, id, 20);
-  return NextResponse.json({ calls });
+  return apiOkLegacy({ calls });
 }

@@ -1,6 +1,13 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { listProjectVersions } from '@/lib/projects';
+import { listVersionsOrThrow } from '@/lib/services/projectService';
+import { BaseAppError } from '@/lib/errors';
+import {
+  apiOkLegacy,
+  apiUnauthenticated,
+  apiFail,
+  apiFromAppError,
+} from '@/lib/api-response';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -15,13 +22,16 @@ export async function GET(
   { params }: { params: { id: string } },
 ) {
   const user = await getSessionUser();
-  if (!user) return NextResponse.json({ error: 'unauthenticated' }, { status: 401 });
+  if (!user) return apiUnauthenticated();
 
   const id = parseId(params.id);
-  if (!id) return NextResponse.json({ error: 'bad id' }, { status: 400 });
+  if (!id) return apiFail('bad id', 400, { code: 'BAD_REQUEST' });
 
-  const versions = await listProjectVersions(user.id, id);
-  if (versions === null) return NextResponse.json({ error: 'not found' }, { status: 404 });
-
-  return NextResponse.json({ versions });
+  try {
+    const versions = await listVersionsOrThrow(user.id, id);
+    return apiOkLegacy({ versions });
+  } catch (e) {
+    if (e instanceof BaseAppError) return apiFromAppError(e);
+    throw e;
+  }
 }
