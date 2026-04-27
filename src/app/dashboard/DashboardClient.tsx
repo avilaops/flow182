@@ -26,8 +26,15 @@ type Project = {
   updated_at: string;
   template_id?: string | null;
   blocks_json?: string[] | null;
-  schema_json?: { tables?: unknown[] } | null;
+  schema_json?: unknown;
 };
+
+function tablesOf(s: unknown): unknown[] {
+  if (s && typeof s === 'object' && Array.isArray((s as { tables?: unknown[] }).tables)) {
+    return (s as { tables: unknown[] }).tables;
+  }
+  return [];
+}
 
 export default function DashboardClient({
   user,
@@ -238,25 +245,30 @@ export default function DashboardClient({
                   {p.description && (
                     <p className="line-clamp-2 text-xs text-white/50">{p.description}</p>
                   )}
-                  {(p.template_id || (p.blocks_json && p.blocks_json.length) || (p.schema_json?.tables && p.schema_json.tables.length)) && (
-                    <div className="mt-2 flex flex-wrap gap-1">
-                      {p.template_id && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-cf-orange/10 px-2 py-0.5 text-[10px] font-semibold text-cf-orange">
-                          {TEMPLATE_LABELS[p.template_id] || p.template_id}
-                        </span>
-                      )}
-                      {p.blocks_json && p.blocks_json.length > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
-                          <LayoutGrid className="h-2.5 w-2.5" /> {p.blocks_json.length} blocos
-                        </span>
-                      )}
-                      {p.schema_json?.tables && Array.isArray(p.schema_json.tables) && p.schema_json.tables.length > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
-                          <Database className="h-2.5 w-2.5" /> {p.schema_json.tables.length} tabelas
-                        </span>
-                      )}
-                    </div>
-                  )}
+                  {(() => {
+                    const tables = tablesOf(p.schema_json);
+                    const hasMeta = !!p.template_id || (p.blocks_json && p.blocks_json.length) || tables.length > 0;
+                    if (!hasMeta) return null;
+                    return (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {p.template_id && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-cf-orange/10 px-2 py-0.5 text-[10px] font-semibold text-cf-orange">
+                            {TEMPLATE_LABELS[p.template_id] || p.template_id}
+                          </span>
+                        )}
+                        {p.blocks_json && p.blocks_json.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
+                            <LayoutGrid className="h-2.5 w-2.5" /> {p.blocks_json.length} blocos
+                          </span>
+                        )}
+                        {tables.length > 0 && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] text-white/60">
+                            <Database className="h-2.5 w-2.5" /> {tables.length} tabelas
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </Link>
                 <div className="mt-4 flex items-center justify-between border-t border-white/5 pt-3 text-[11px] text-white/40">
                   <span>{new Date(p.updated_at).toLocaleDateString('pt-BR')}</span>
