@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Loader2, ChevronRight, ChevronLeft, Sparkles, Database, Boxes } from 'lucide-react';
 
 import type {
@@ -39,12 +39,26 @@ export default function OnboardingClient() {
   // who opted into the deterministic pipeline don't have to re-check the
   // box on every onboarding run. Wrapped in try/catch because localStorage
   // can throw on private mode / quota / SSR edge cases.
+  //
+  // Precedence: an explicit ?mode=modular or ?mode=legacy in the URL wins
+  // over the stored preference, so deep links / docs / support tickets can
+  // pin the flow without changing the user's saved choice.
+  const searchParams = useSearchParams();
   useEffect(() => {
+    const urlMode = searchParams?.get('mode');
+    if (urlMode === 'modular') {
+      setModular(true);
+      return;
+    }
+    if (urlMode === 'legacy') {
+      setModular(false);
+      return;
+    }
     try {
       const saved = localStorage.getItem('flow182:onboarding:modular');
       if (saved === '1') setModular(true);
     } catch {}
-  }, []);
+  }, [searchParams]);
   useEffect(() => {
     try {
       localStorage.setItem('flow182:onboarding:modular', modular ? '1' : '0');
