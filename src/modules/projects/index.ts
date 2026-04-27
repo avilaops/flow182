@@ -326,6 +326,117 @@ export async function getProjectExport(
   };
 }
 
+/**
+ * Project import — inverse of getProjectExport. Validates the JSON
+ * shape, then creates a new project for the given user with a fresh
+ * slug + id (the source slug/id are intentionally ignored, since a
+ * different account / DB cannot reuse them). Restores all files
+ * (path/language/content) and template/blocks/schema metadata.
+ *
+ * Always imports as is_public = FALSE — explicit re-publish is
+ * required, both as a safety net and to avoid SEO duplicates.
+ */
+export type ProjectImportInput = {
+  format?: string;
+  version?: number;
+  project?: {
+    name?: unknown;
+    description?: unknown;
+    template_id?: unknown;
+    blocks_json?: unknown;
+    schema_json?: unknown;
+  };
+  files?: unknown;
+};
+
+const IMPORT_MAX_FILES = 50;
+const IMPORT_MAX_FILE_BYTES = 512 * 1024; // 512 KB per file
+const IMPORT_MAX_PATH_LEN = 200;
+
+export async function importProject(
+  userId: number,
+  input: ProjectImportInput
+): Promise<Project> {
+  if (!input || typeof input !== 'object') throw new Error('invalid payload');
+  if (input.format !== 'flow182.project') throw new Error('unsupported format');
+  if (input.version !== 1) throw new Error('unsupported version');
+  const src = input.project;
+  if (!src || typeof src !== 'object') throw new Error('missing project');
+  const name = typeof src.name === 'string' ? src.name.trim().slice(0, 120) : '';
+  if (!name) throw new Error('missing project.name');
+  const description =
+    typeof src.description === 'string' ? src.description.slice(0, 2000) : null;
+
+  const filesIn = Array.isArray(input.files) ? input.files : [];
+  if (filesIn.length > IMPORT_MAX_FILES) throw new Error('too many files');
+  const files: Array<{ path: string; language: string | null; content: string }> = [];
+  for (const f of filesIn) {
+    if (!f || typeof f !== 'object') throw new Error('invalid file entry');
+    const fp = (f as { path?: unknown }).path;
+    const fc = (f as { content?: unknown }).content;
+    const fl = (f as { language?: unknown }).language;
+    if (typeof fp !== 'string' || !fp || fp.length > IMPORT_MAX_PATH_LEN) {
+      throw new Error('invalid file.path');
+    }
+    if (fp.includes('..') || fp.startsWith('/') || fp.startsWith('\\')) {
+      throw new Error('invalid file.path');
+    }
+    if (typeof fc !== 'string') throw new Error('invalid file.content');
+    if (Buffer.byteLength(fc, 'utf8') > IMPORT_MAX_FILE_BYTES) {
+      throw new Error('file too large');
+    }
+    files.push({
+      path: fp,
+      language: typeof fl === 'string' ? fl.slice(0, 32) : null,
+      content: fc,
+    });
+  }
+
+  const created = await createProject(userId, name, description || undefined);
+
+  for (const f of files) {
+    await query(
+      `INSERT INTO project_files (project_id, path, content, language)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (project_id, path)
+       DO UPDATE SET content = EXCLUDED.content, language = EXCLUDED.language, updated_at = NOW()`,
+      [created.id, f.path, f.content, f.language]
+    );
+  }
+
+  const templateId =
+    typeof src.template_id === 'string' ? src.template_id.slice(0, 64) : null;
+  const blocksJson =
+    Array.isArray(src.blocks_json)
+      ? (src.blocks_json.filter((b) => typeof b === 'string') as string[])
+      : null;
+  const schemaJson =
+    src.schema_json && typeof src.schema_json === 'object' ? src.schema_json : null;
+
+  if (templateId || blocksJson || schemaJson) {
+    await query(
+      `UPDATE projects SET template_id = $2, blocks_json = $3::jsonb, schema_json = $4::jsonb,
+                            updated_at = NOW() WHERE id = $1`,
+      [
+        created.id,
+        templateId,
+        JSON.stringify(blocksJson || []),
+        JSON.stringify(schemaJson || null),
+      ]
+    );
+  }
+
+  await query(
+    `INSERT INTO chat_messages (project_id, role, content)
+     VALUES ($1, 'system', $2)`,
+    [created.id, `Importado de export Flow182 (${files.length} arquivo${files.length === 1 ? '' : 's'}).`]
+  );
+
+  const out = await getProject(userId, created.id);
+  if (!out) throw new Error('import lost');
+  return out;
+}
+
 export async function duplicateProject(
   userId: number,
   projectId: number

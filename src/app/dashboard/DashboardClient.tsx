@@ -7,7 +7,7 @@ import {
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
   Archive, ArchiveRestore, Square, CheckSquare, X as XIcon,
-  Download,
+  Download, Upload,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -85,6 +85,38 @@ export default function DashboardClient({
     if (!r.ok) { alert('Falha ao duplicar projeto'); return; }
     const j = await r.json().catch(() => ({}));
     if (j.project) setProjects((ps) => [j.project, ...ps]);
+  };
+
+  const importFromFile = async (file: File) => {
+    if (file.size > 8 * 1024 * 1024) {
+      alert('Arquivo muito grande (limite: 8 MB).');
+      return;
+    }
+    let payload: unknown;
+    try {
+      const text = await file.text();
+      payload = JSON.parse(text);
+    } catch {
+      alert('Arquivo inválido (não é JSON).');
+      return;
+    }
+    const r = await fetch('/api/projects/import', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}));
+      alert(`Falha ao importar: ${j.error || r.status}`);
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (j.project) {
+      // New project always lands as active (is_public=false), so only show
+      // it inline if we are in the active view; otherwise nudge the user.
+      if (viewMode !== 'archived') setProjects((ps) => [j.project, ...ps]);
+      else alert('Projeto importado. Volte para "Ativos" para vê-lo.');
+    }
   };
 
   const toggleArchive = async (id: number, archive: boolean) => {
@@ -242,6 +274,22 @@ export default function DashboardClient({
             >
               <Sparkles className="h-4 w-4" /> Assistente guiado
             </Link>
+            <label
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-4 py-2 text-sm font-medium text-white/80 transition hover:border-white/30 hover:text-white"
+              title="Importar projeto exportado"
+            >
+              <Upload className="h-4 w-4" /> Importar
+              <input
+                type="file"
+                accept="application/json,.json"
+                className="hidden"
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (file) await importFromFile(file);
+                }}
+              />
+            </label>
             <Link
               href="/app"
               className="btn-primary inline-flex items-center gap-2"
