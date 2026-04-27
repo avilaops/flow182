@@ -143,6 +143,25 @@ export default function DashboardClient({
   };
   const clearSelection = () => setSelected(new Set());
 
+  const allFilteredSelected =
+    filtered.length > 0 && filtered.every((p) => selected.has(p.id));
+  const toggleSelectAllFiltered = () => {
+    if (allFilteredSelected) {
+      // Drop only the filtered ids; keep any other (e.g. user changed search)
+      setSelected((s) => {
+        const next = new Set(s);
+        for (const p of filtered) next.delete(p.id);
+        return next;
+      });
+    } else {
+      setSelected((s) => {
+        const next = new Set(s);
+        for (const p of filtered) next.add(p.id);
+        return next;
+      });
+    }
+  };
+
   const bulkArchive = async () => {
     const ids = Array.from(selected);
     if (!ids.length) return;
@@ -357,6 +376,23 @@ export default function DashboardClient({
                 >{opt.label}</button>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={toggleSelectAllFiltered}
+              disabled={filtered.length === 0}
+              className="inline-flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-white/70 transition hover:border-white/20 hover:text-white disabled:opacity-40"
+              title={allFilteredSelected ? 'Limpar seleção visível' : 'Selecionar todos os apps visíveis'}
+            >
+              {allFilteredSelected ? (
+                <>
+                  <CheckSquare className="h-3.5 w-3.5 text-flow-pink" /> Tudo selecionado
+                </>
+              ) : (
+                <>
+                  <Square className="h-3.5 w-3.5" /> Selecionar todos
+                </>
+              )}
+            </button>
           </div>
         )}
 
