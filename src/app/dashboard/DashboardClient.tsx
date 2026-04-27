@@ -6,7 +6,7 @@ import {
   Plus, Search, Trash2, Globe, Lock, ArrowRight, Sparkles,
   FolderOpen, LogOut, Settings, CreditCard, Copy, Check,
   LayoutGrid, Database, AlertTriangle, Zap, TrendingUp, Eye,
-  Archive, ArchiveRestore,
+  Archive, ArchiveRestore, Square, CheckSquare, X as XIcon,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
 
@@ -54,6 +54,8 @@ export default function DashboardClient({
   const [search, setSearch] = useState('');
   const [templateFilter, setTemplateFilter] = useState<string>('all');
   const [copiedId, setCopiedId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -95,6 +97,43 @@ export default function DashboardClient({
     }
     // Either way, the project leaves the current view (active <-> archived).
     setProjects((ps) => ps.filter((p) => p.id !== id));
+  };
+
+  const toggleSelect = (id: number) => {
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+  const clearSelection = () => setSelected(new Set());
+
+  const bulkArchive = async () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    const archive = viewMode !== 'archived';
+    setBulkBusy(true);
+    try {
+      const r = await fetch('/api/projects/bulk-archive', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ ids, archived: archive }),
+      });
+      if (!r.ok) {
+        alert(archive ? 'Falha ao arquivar em massa' : 'Falha ao desarquivar em massa');
+        return;
+      }
+      const j = await r.json().catch(() => ({ count: 0 }));
+      const removed = new Set(ids);
+      setProjects((ps) => ps.filter((p) => !removed.has(p.id)));
+      setSelected(new Set());
+      if (typeof j.count === 'number' && j.count !== ids.length) {
+        alert(`${j.count} de ${ids.length} apps atualizados.`);
+      }
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const copyLink = async (slug: string, id: number) => {
@@ -248,11 +287,26 @@ export default function DashboardClient({
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((p) => (
+            {filtered.map((p) => {
+              const isSelected = selected.has(p.id);
+              return (
               <article
                 key={p.id}
-                className="card group relative flex flex-col rounded-2xl p-5 transition hover:border-white/20"
+                className={`card group relative flex flex-col rounded-2xl p-5 transition ${isSelected ? 'border-flow-pink/60 ring-1 ring-flow-pink/40' : 'hover:border-white/20'}`}
               >
+                <button
+                  type="button"
+                  onClick={() => toggleSelect(p.id)}
+                  className={`absolute left-3 top-3 z-10 rounded p-1 text-white/50 transition hover:bg-white/10 hover:text-white ${isSelected || selected.size > 0 ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}`}
+                  title={isSelected ? 'Desmarcar' : 'Selecionar'}
+                  aria-pressed={isSelected ? 'true' : 'false'}
+                >
+                  {isSelected ? (
+                    <CheckSquare className="h-4 w-4 text-flow-pink" />
+                  ) : (
+                    <Square className="h-4 w-4" />
+                  )}
+                </button>
                 <div className="mb-3 flex items-start justify-between gap-3">
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-flow-pink to-flow-purple">
                     <Sparkles className="h-5 w-5" />
@@ -352,10 +406,47 @@ export default function DashboardClient({
                   </Link>
                 </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </main>
+
+      {selected.size > 0 && (
+        <div
+          className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3 rounded-full border border-white/10 bg-black/70 px-5 py-3 backdrop-blur-md shadow-xl"
+          role="region"
+          aria-label="Ações em massa"
+        >
+          <span className="text-sm text-white/80">
+            {selected.size} {selected.size === 1 ? 'selecionado' : 'selecionados'}
+          </span>
+          <button
+            type="button"
+            onClick={bulkArchive}
+            disabled={bulkBusy}
+            className="flex items-center gap-1.5 rounded-full bg-flow-pink/20 px-4 py-1.5 text-sm text-flow-pink transition hover:bg-flow-pink/30 disabled:opacity-50"
+          >
+            {viewMode === 'archived' ? (
+              <>
+                <ArchiveRestore className="h-4 w-4" /> Desarquivar
+              </>
+            ) : (
+              <>
+                <Archive className="h-4 w-4" /> Arquivar
+              </>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={clearSelection}
+            disabled={bulkBusy}
+            className="flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-white/60 hover:bg-white/10 hover:text-white disabled:opacity-50"
+          >
+            <XIcon className="h-4 w-4" /> Limpar
+          </button>
+        </div>
+      )}
     </div>
   );
 }

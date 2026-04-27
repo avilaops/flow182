@@ -151,6 +151,28 @@ export async function setProjectArchived(
   );
 }
 
+/**
+ * Bulk soft-archive (or unarchive). Owner-scoped: only updates rows
+ * where user_id matches, so a malicious id list cannot touch other
+ * users' projects. Returns the number of affected rows.
+ */
+export async function setManyProjectsArchived(
+  userId: number,
+  projectIds: number[],
+  archived: boolean
+): Promise<number> {
+  if (!projectIds.length) return 0;
+  const rows = await query<{ id: number }>(
+    `UPDATE projects
+        SET archived_at = ${archived ? 'NOW()' : 'NULL'},
+            updated_at = NOW()
+      WHERE user_id = $1 AND id = ANY($2::int[])
+      RETURNING id`,
+    [userId, projectIds]
+  );
+  return rows.length;
+}
+
 export async function listMessages(projectId: number): Promise<ChatMessageRow[]> {
   return query<ChatMessageRow>(
     `SELECT id, project_id, role, content, created_at
