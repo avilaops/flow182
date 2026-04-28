@@ -25,8 +25,8 @@ ENCRYPTION_KEY = (gerar: openssl rand -base64 32)
 
 ### AI APIs
 ```
-GROQ_API_KEY = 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
 OLLAMA_API_KEY = 854f5a6e6f3f4fe693f6b7c2449679dd.6JABhX0XzYhhRbIBwyUyH3Xz
+GROQ_API_KEY = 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 (opcional - fallback se Ollama falhar)
 ```
 
 ### GitHub OAuth
@@ -58,7 +58,14 @@ Configure em https://github.com/avilainc/flow182/settings/variables/actions
 OLLAMA_BASE_URL = https://ollama.com
 OLLAMA_MODEL = gemma4:31b-cloud
 FLOW182_ADMIN_EMAILS = nicolas@avilaops.com
+AI_FALLBACK_PROVIDERS = groq (opcional - ativa fallback automático se Ollama falhar)
 ```
+
+**Nota sobre AI_FALLBACK_PROVIDERS:**
+- Vazio = sem fallback (Ollama falha → sistema falha)
+- `groq` = usa GROQ como backup (recomendado para produção)
+- `groq,openai` = tenta GROQ, depois OpenAI (se ambos configurados)
+
 
 ## Como Adicionar um Secret
 
