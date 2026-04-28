@@ -269,6 +269,9 @@ export async function forkPublicProject(
     [slug]
   );
   if (!src) return null;
+  // Forkar o próprio projeto não agrega valor (gera lixo no dashboard).
+  // Ver docs/qa/AUDITORIA-R2.md §2.
+  if (src.user_id === newOwnerId) return null;
   const html = await getLatestHtml(src.id);
   const cloneName = `${src.name} (fork)`;
   const cloned = await createProject(newOwnerId, cloneName, src.description || undefined);

@@ -2,6 +2,8 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 
 import { bootstrapObservability, getAiStats } from '@/core/ai/observability';
+import { getSessionUser } from '@/modules/auth';
+import { isAdmin } from '@/modules/auth/admin';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -13,10 +15,13 @@ export const dynamic = 'force-dynamic';
  * eventos `ai.gateway.send`). Retorna contadores por provider/mode/app,
  * latência avg/p50/p95, error rate e últimos N erros.
  *
- * Não requer auth — read-only e útil para debug. Mover sob `/admin` se for
- * exposto em produção.
+ * Restrito a admins (FLOW182_ADMIN_EMAILS) — ver docs/qa/AUDITORIA.md §L20.
  */
 export async function GET() {
+  const user = await getSessionUser();
+  if (!isAdmin(user)) {
+    return NextResponse.json({ ok: false, error: 'forbidden' }, { status: 403 });
+  }
   bootstrapObservability();
   return NextResponse.json({ ok: true, stats: getAiStats() });
 }

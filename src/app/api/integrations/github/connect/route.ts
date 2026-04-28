@@ -29,7 +29,9 @@ export async function GET() {
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: 600,
+    // 30 min: era 600s, mas reduzia janela de retomada se o usuário
+    // pausasse no GitHub. Ver docs/qa/AUDITORIA-R2.md §6.
+    maxAge: 1800,
   });
 
   const params = new URLSearchParams({
