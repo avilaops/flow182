@@ -9,6 +9,7 @@ import { guardOutput } from '@/core/ai/llm-guard';
 import { classify, buildPromptFromClassifier } from '@/core/builder/pipeline';
 import type { OnboardingAnswers } from '@/core/builder/questionnaire';
 import { runFullProjectBuild } from '@/core/orchestrator';
+import { extractHtml } from '@/core/ai/extract';
 import { query } from '@/infra/db';
 
 type OnboardingMode = 'legacy' | 'modular';
@@ -19,11 +20,6 @@ export const maxDuration = 60;
 
 const RL_MAX = 10;
 const RL_WINDOW = 60;
-
-function extractHtml(text: string): string {
-  const m = text.match(/```html\n([\s\S]*?)```/);
-  return m?.[1]?.trim() || '';
-}
 
 /**
  * POST /api/onboarding
@@ -108,6 +104,16 @@ export async function POST(req: NextRequest) {
           { headers: rateLimitHeaders(rl) },
         );
       } catch (err: any) {
+        // Erro estruturado: BuildStepError indica em qual step do pipeline
+        // quebrou (classify | rag | project.create | generate-files |
+        // persist-files | persist-metadata). Caller expõe ao usuário para
+        // permitir retry ou fallback consciente, em vez do genérico antigo.
+        const isStepErr =
+          err && typeof err === 'object' && 'step' in err &&
+          (err as { name?: string }).name === 'BuildStepError';
+        const step = isStepErr ? String((err as { step: string }).step) : 'unknown';
+        const detail = String(err?.message || err);
+        console.error('[api/onboarding][modular]', { step, detail, stack: err?.stack });
         await logLlmCall({
           userId: user.id,
           projectId: null,
@@ -118,10 +124,17 @@ export async function POST(req: NextRequest) {
           latencyMs: Date.now() - startedAt,
           status: 'error',
           flags: [],
-          error: String(err?.message || err),
+          error: `modular[${step}]: ${detail}`,
         });
         return NextResponse.json(
-          { error: 'Não foi possível montar o projeto modular agora.' },
+          {
+            error: 'Não foi possível montar o projeto modular agora.',
+            step,
+            detail: detail.slice(0, 500),
+            hint:
+              'Tente novamente em instantes. Se persistir, mude para o modo' +
+              ' clássico (desmarque "Modo modular") na última etapa.',
+          },
           { status: 500, headers: rateLimitHeaders(rl) },
         );
       }
@@ -141,7 +154,18 @@ export async function POST(req: NextRequest) {
       blocks: classifier.blocks,
       schema: classifier.schema,
     });
-    await appendMessage(projectId, 'user', userPrompt);
+    // Hist\u00f3rico de chat: o que o usu\u00e1rio realmente disse (texto livre do
+    // questionario) vai como 'user' \u2014 vis\u00edvel no chat. O prompt completo
+    // constru\u00eddo pelo classificador vai como 'system' (oculto pela UI que
+    // filtra `role === 'user' || 'assistant'` em BuilderClient.tsx:152).
+    // Antes: o prompt sint\u00e9tico aparecia como mensagem do usu\u00e1rio.
+    // Ver docs/qa/AUDITORIA.md \u00a7Fase 01 F8.
+    const userIntent =
+      (answers.data_domain?.trim() ||
+        answers.name?.trim() ||
+        `Construir um ${classifier.templateId}`).slice(0, 1000);
+    await appendMessage(projectId, 'user', userIntent);
+    await appendMessage(projectId, 'system', userPrompt);
 
     // 3) chama LLM
     let reply = '';
@@ -152,7 +176,7 @@ export async function POST(req: NextRequest) {
           { role: 'user', content: userPrompt },
         ],
         temperature: 0.5,
-        maxTokens: 4000,
+        maxTokens: 8000,
         capability: 'quality',
         task: 'onboarding.firstApp',
       });
@@ -189,7 +213,12 @@ export async function POST(req: NextRequest) {
     await appendMessage(projectId, 'assistant', reply, tokens ?? undefined);
     if (html) await saveHtml(projectId, html);
 
-    await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+    // Cobrança justa: só debita quando gerou HTML real. Resposta truncada
+    // (maxTokens excedido, fence ` ``` ` faltando) cai aqui com html === ''.
+    // Ver docs/qa/AUDITORIA.md §Fase 01 F10 / fase-08 backlog #1.
+    if (html) {
+      await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+    }
 
     await logLlmCall({
       userId: user.id,
