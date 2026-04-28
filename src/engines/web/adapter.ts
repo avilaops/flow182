@@ -5,6 +5,7 @@ import { queryOne } from '@/infra/db';
 import { listFiles, recordDeployment } from '@/modules/projects';
 import { createRepoFromFiles } from '@/modules/integrations/github';
 import { deployViaSSH } from '@/modules/integrations/hetzner';
+import { extractHtml } from '@/core/ai/extract';
 import type {
   EngineAdapter,
   EngineCreateProjectInput,
@@ -23,10 +24,6 @@ import type {
  *                      (modo Fase 04/05, usado por runFullProjectBuild ou por
  *                      callers diretos).
  */
-function extractHtml(text: string): string {
-  const m = text.match(/```html\n([\s\S]*?)```/);
-  return m?.[1]?.trim() || '';
-}
 
 export const webEngineAdapter: EngineAdapter = {
   kind: 'web',
@@ -35,7 +32,7 @@ export const webEngineAdapter: EngineAdapter = {
     const out = await getPlatform().complete({
       messages: input.messages,
       temperature: (input.hints?.temperature as number | undefined) ?? 0.6,
-      maxTokens: (input.hints?.max_tokens as number | undefined) ?? 4000,
+      maxTokens: (input.hints?.max_tokens as number | undefined) ?? 8000,
       capability: 'quality',
       task: 'engine.web.generateProject',
     });
