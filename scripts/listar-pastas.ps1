@@ -1,4 +1,4 @@
-$pasta = "D:\Projetos\avilaops\platform"
+$pasta = "D:\Projetos\Flow182"
 
 # Pastas a ignorar
 $ignorar = "node_modules|\.git|dist|build|out|\.next|coverage|bin|obj|\.cache"

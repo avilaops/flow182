@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3182",
+    "dev": "next dev -p 3183",
     "build": "next build",
-    "start": "next start -p 3182",
+    "start": "next start -p 3183",
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
