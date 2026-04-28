@@ -309,11 +309,19 @@ export async function runBuildIteration(req: NextRequest): Promise<Response> {
       }
     }
 
-    await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+    // Cobrança justa: só debita se gerou conteúdo real e não veio do cache.
+    // - html === '' indica truncamento ou formato inválido (LLM falhou de fato)
+    // - cacheHit === true significa que não consumimos recurso (Ollama não foi chamado)
+    // Ver docs/qa/AUDITORIA-R2.md §4 e fase-08-backlog itens #1, #17.
+    const shouldCharge = html.length > 0 && !cacheHit;
+    if (shouldCharge) {
+      await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+    }
 
     // Funnel: low-credit warning at 80% used (one event per crossing)
     const planTotal = PLAN_CREDITS[user.plan] ?? 50;
-    const remainingAfter = Math.max(0, (user.credits ?? 0) - 1);
+    const charged = shouldCharge ? 1 : 0;
+    const remainingAfter = Math.max(0, (user.credits ?? 0) - charged);
     const beforePct = ((user.credits ?? 0) / planTotal) * 100;
     const afterPct = (remainingAfter / planTotal) * 100;
     if (beforePct > 20 && afterPct <= 20 && remainingAfter > 0) {
@@ -381,6 +389,36 @@ import type { ProjectTree } from '@/core/builder/types';
 
 function logStep(step: string, data?: unknown) {
   console.log(`[orchestrator:${step}]`, data ?? '');
+}
+
+/**
+ * Erro estruturado para o pipeline modular. Identifica em qual step a
+ * execução quebrou — o caller (api/onboarding) usa isso para devolver
+ * `{error, step, code}` ao usuário em vez do genérico "não foi possível
+ * montar o projeto modular agora".
+ *
+ * Ver docs/qa/AUDITORIA.md §Fase 01 F7 / fase-08 backlog #5.
+ */
+export class BuildStepError extends Error {
+  readonly step: string;
+  readonly cause: unknown;
+  constructor(step: string, cause: unknown) {
+    const causeMsg =
+      cause instanceof Error ? cause.message : String(cause ?? '');
+    super(`[step=${step}] ${causeMsg}`);
+    this.name = 'BuildStepError';
+    this.step = step;
+    this.cause = cause;
+  }
+}
+
+async function runStep<T>(step: string, fn: () => Promise<T> | T): Promise<T> {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof BuildStepError) throw err;
+    throw new BuildStepError(step, err);
+  }
 }
 
 /** Step 1: classifica a intenção do usuário (template + blocos + schema). */
@@ -498,19 +536,19 @@ export async function runFullProjectBuild(input: {
 }): Promise<{ projectId: number; slug: string; files: number; errors: string[] }> {
   logStep('start', { userId: input.userId, name: input.projectName });
 
-  const c = classifyIntent(input.answers);
-  await retrieveContextStep(input.answers, input.userId);
-  selectEngine(input.engineKind);
+  const c = await runStep('classify', () => classifyIntent(input.answers));
+  await runStep('rag', () => retrieveContextStep(input.answers, input.userId));
+  await runStep('select-engine', () => selectEngine(input.engineKind));
 
-  const { projectId, slug } = await createProjectStep(
-    input.userId,
-    input.projectName,
-    input.description ?? null
+  const { projectId, slug } = await runStep('project.create', () =>
+    createProjectStep(input.userId, input.projectName, input.description ?? null)
   );
 
-  const tree = generateFilesStep(c);
-  const errors = await persistFilesStep(input.userId, projectId, tree);
-  await persistMetadataStep(projectId, c);
+  const tree = await runStep('generate-files', () => generateFilesStep(c));
+  const errors = await runStep('persist-files', () =>
+    persistFilesStep(input.userId, projectId, tree)
+  );
+  await runStep('persist-metadata', () => persistMetadataStep(projectId, c));
 
   logStep('done', { projectId, files: tree.files.length, errors: errors.length });
   return { projectId, slug, files: tree.files.length, errors };

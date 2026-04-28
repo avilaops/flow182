@@ -9,6 +9,7 @@ import {
   Globe, Lock, Share2, LayoutGrid, Database,
 } from 'lucide-react';
 import type { SessionUser } from '@/modules/auth';
+import { extractHtml } from '@/core/ai/extract';
 
 type Msg = { role: 'user' | 'assistant'; content: string; html?: string };
 
@@ -171,11 +172,6 @@ function Inner({ user }: { user: SessionUser }) {
     scrollRef.current?.scrollTo({ top: 9e9, behavior: 'smooth' });
   }, [messages, loading]);
 
-  const extractHtml = (text: string) => {
-    const m = text.match(/```html\n([\s\S]*?)```/);
-    return m?.[1]?.trim() || '';
-  };
-
   const setProjectInUrl = (id: number) => {
     try {
       const url = new URL(window.location.href);
@@ -214,7 +210,10 @@ function Inner({ user }: { user: SessionUser }) {
         if (!projectId) setProjectInUrl(data.project_id);
         setProjectId(data.project_id);
       }
-      setCredits((c) => Math.max(0, c - 1));
+      // Backend só debita crédito quando html foi extraído (truncamento ou
+      // formato não-HTML deixa html=''). Espelhar essa regra na UI evita
+      // dessincronia visual. Ver docs/qa/AUDITORIA.md §Fase 01 F10.
+      if (html) setCredits((c) => Math.max(0, c - 1));
       refreshProjects();
     } catch (e: any) {
       setMessages(m => [...m, { role: 'assistant', content: 'Erro: ' + e.message }]);

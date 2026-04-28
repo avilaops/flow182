@@ -8,6 +8,7 @@ import { DEFAULT_MODEL_ID } from '@/core/ai/ollama';
 import { getPlatform } from '@/platform';
 import { guardOutput, type GuardFlag } from '@/core/ai/llm-guard';
 import { logLlmCall } from '@/core/ai/llm-log';
+import { extractHtml } from '@/core/ai/extract';
 import { getTemplate } from '@/core/builder/templates';
 import { composePrompt } from '@/core/builder/pipeline';
 import type { BlockId } from '@/core/builder/blocks';
@@ -18,11 +19,6 @@ export const maxDuration = 60;
 
 const RL_MAX = 10;
 const RL_WINDOW = 60;
-
-function extractHtml(text: string): string {
-  const m = text.match(/```html\n([\s\S]*?)```/);
-  return m?.[1]?.trim() || '';
-}
 
 function parseId(s: string): number | null {
   const n = Number(s);
@@ -98,7 +94,7 @@ export async function POST(
     const out = await getPlatform().complete({
       messages: baseMessages,
       temperature: 0.6,
-      maxTokens: 4000,
+      maxTokens: 8000,
       capability: 'quality',
       task: 'projects.rebuild',
     });
@@ -128,7 +124,11 @@ export async function POST(
   await appendMessage(id, 'assistant', reply, tokens ?? undefined);
   if (html) await saveHtml(id, html);
 
-  await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+  // Cobrança justa: só debita quando gerou HTML real (resposta truncada
+  // ou não-HTML cai aqui com html === ''). Ver docs/qa/AUDITORIA.md.
+  if (html) {
+    await query('UPDATE users SET credits = credits - 1 WHERE id=$1', [user.id]);
+  }
 
   await logLlmCall({
     userId: user.id, projectId: id, model: DEFAULT_MODEL_ID,
