@@ -25,3 +25,12 @@ export {
   ToolNotAllowedError,
   ToolHandlerNotFoundError,
 } from './execute-tool';
+export { checkApiKeyOptional, type ApiKeyCheck } from './api-key';
+export {
+  checkRateLimit,
+  rateLimitKeyFor,
+  _resetBuckets as _resetRateLimitBuckets,
+  _setClock as _setRateLimitClock,
+  _resetClock as _resetRateLimitClock,
+  type RateLimitResult,
+} from './rate-limit';

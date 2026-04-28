@@ -3,6 +3,8 @@ import { NextResponse } from 'next/server';
 
 import { bootstrapProviders } from '@/core/ai/layer';
 import { streamWithContext } from '@/core/ai/context';
+import { checkApiKeyOptional, checkRateLimit, rateLimitKeyFor } from '@/core/ai/security';
+import { bootstrapObservability } from '@/core/ai/observability';
 import {
   appendMessage,
   getConversation,
@@ -31,6 +33,26 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request) {
   bootstrapProviders();
+  bootstrapObservability();
+
+  const auth = checkApiKeyOptional(req);
+  if (!auth.ok) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+  const rl = checkRateLimit(rateLimitKeyFor(req, auth.key));
+  if (!rl.ok) {
+    return NextResponse.json(
+      { ok: false, error: 'rate_limited', resetAt: rl.resetAt, capacity: rl.capacity },
+      {
+        status: 429,
+        headers: {
+          'x-ratelimit-remaining': String(rl.remaining),
+          'x-ratelimit-reset': String(rl.resetAt),
+        },
+      },
+    );
+  }
+
   const raw = (await req.json().catch(() => null)) as Record<string, unknown> | null;
   const parsed = parseChatBody(raw);
   if (!parsed.ok) {
