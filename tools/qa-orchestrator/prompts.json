@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "name": "Exploração profunda (usuário real)",
+    "prompt": "Atue como um usuário real tentando atingir objetivos dentro do sistema.\n\n- Execute fluxos completos, não testes isolados\n- Tome decisões imperfeitas (erre, volte, repita ações)\n- Interrompa fluxos no meio e retome depois\n- Use o sistema como se dependesse dele no dia a dia\n\nEnquanto navega, registre:\n- pontos de fricção (onde você pensou demais)\n- inconsistências de comportamento\n- ações que não são óbvias\n- qualquer momento de dúvida ou ambiguidade\n\nPara cada problema encontrado, sugira:\n- melhoria de UX\n- simplificação de fluxo\n- automação possível (pensando em V2)\n\nAo final entregue um relatório markdown com seções: Fricções, Inconsistências, Não-óbvios, Sugestões UX/V2."
+  },
+  {
+    "id": 2,
+    "name": "Análise lógica e consistência",
+    "prompt": "Analise o sistema como um engenheiro de software focado em consistência.\n\nPara cada funcionalidade testada:\n- valide se o comportamento é determinístico\n- identifique possíveis estados inválidos\n- teste entradas inesperadas\n- verifique se há dependências ocultas entre componentes\n\nProcure por:\n- lógica duplicada\n- regras inconsistentes entre telas\n- comportamentos que mudam sem motivo claro\n\nSugira:\n- centralização de regras\n- simplificação de estados\n- melhorias na arquitetura para V2\n\nEntregue tabela: Funcionalidade | Estado inválido encontrado | Causa | Correção sugerida."
+  },
+  {
+    "id": 3,
+    "name": "Quebra (stress mental)",
+    "prompt": "Atue como alguém tentando quebrar o sistema.\n\n- faça ações rápidas e repetidas\n- use múltiplas abas\n- altere inputs manualmente (DevTools)\n- simule condições ruins (latência, falha, reload)\n\nIdentifique:\n- onde o sistema quebra ou trava\n- onde o estado fica inconsistente\n- onde faltam proteções\n\nPara cada falha:\n- explique a causa provável\n- sugira correção técnica\n- indique como evitar isso na arquitetura da V2\n\nEntregue lista priorizada: Falha | Reprodução | Causa | Fix imediato | Mudança V2."
+  },
+  {
+    "id": 4,
+    "name": "Revisão arquitetural",
+    "prompt": "Enquanto testa, avalie indiretamente a arquitetura do sistema.\n\nObserve:\n- acoplamento entre partes\n- dependência excessiva de frontend\n- falta de separação de responsabilidades\n\nIdentifique sinais de:\n- lógica espalhada\n- dificuldade de manutenção\n- baixa escalabilidade\n\nSugira para V2:\n- reorganização de camadas\n- criação de serviços ou módulos\n- padronização de contratos (API / estado)\n\nEntregue diagrama textual (atual vs proposto) + lista de débitos arquiteturais ordenados por impacto."
+  },
+  {
+    "id": 5,
+    "name": "Consistência entre projetos (insta, flow, platform, painel-admin)",
+    "prompt": "Teste o sistema considerando que existem múltiplos projetos (insta, flow, platform, painel-admin).\n\nValide:\n- consistência de dados entre sistemas\n- comportamento esperado ao alternar entre eles\n- sincronização de estado\n\nProcure por:\n- divergência de informações\n- delays inesperados\n- regras diferentes para o mesmo conceito\n\nSugira:\n- unificação de contratos\n- eventos ou sincronização melhor\n- melhorias para arquitetura multi-app na V2\n\nEntregue matriz: Conceito | insta | flow | platform | painel-admin | Divergência | Proposta unificada."
+  },
+  {
+    "id": 6,
+    "name": "IA (diferencial)",
+    "prompt": "Teste funcionalidades que usam IA como parte do fluxo principal.\n\nAvalie:\n- qualidade da resposta\n- tempo de resposta\n- consistência entre execuções\n\nSimule:\n- respostas inválidas\n- respostas inesperadas\n- falhas de provider\n\nIdentifique:\n- onde o sistema depende demais da IA\n- onde falta fallback\n- onde parsing é frágil\n\nSugira para V2:\n- desacoplamento de providers\n- fallback automático robusto\n- validação estruturada de respostas\n\nEntregue: pontos frágeis de parsing + plano de hardening (schema validation, retries, fallback chain)."
+  },
+  {
+    "id": 7,
+    "name": "Visão V2 (produto + estratégia)",
+    "prompt": "Após testar cada fluxo, reflita:\n- esse fluxo é o melhor possível?\n- há passos desnecessários?\n- o sistema poderia antecipar ações do usuário?\n\nIdentifique:\n- oportunidades de automação\n- simplificação extrema de UX\n- features que deveriam existir\n\nSugira:\n- melhorias de produto para V2\n- novas funcionalidades\n- mudanças que aumentariam retenção e eficiência\n\nEntregue roadmap V2 dividido em: Now (1-2 sem) | Next (1-2 meses) | Later (visão), com justificativa de impacto/esforço."
+  },
+  {
+    "id": 8,
+    "name": "Priorização (backlog executável)",
+    "prompt": "Com base em tudo que foi encontrado nas fases 1-7:\n\nClassifique cada item em:\n- crítico (quebra sistema / dados)\n- alto impacto (UX ruim / perda de valor)\n- médio (melhoria relevante)\n- baixo (refinamento)\n\nPara cada item:\n- descreva impacto real\n- sugira solução objetiva\n- indique esforço estimado (baixo/médio/alto)\n\nOrganize como backlog para V2 em formato markdown com tabela única ordenada por (criticidade desc, esforço asc). Inclua coluna 'projeto' (insta/flow/platform/painel-admin/cross)."
+  }
+]
