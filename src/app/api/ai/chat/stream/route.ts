@@ -4,6 +4,8 @@ import { NextResponse } from 'next/server';
 import { bootstrapProviders } from '@/core/ai/layer';
 import { streamWithContext } from '@/core/ai/context';
 
+import { parseChatBody } from '../../_lib/parse-body';
+
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
@@ -22,22 +24,15 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: Request) {
   bootstrapProviders();
-  const body = (await req.json().catch(() => null)) as
-    | { app?: unknown; userId?: unknown; mode?: unknown; query?: unknown }
-    | null;
-
-  if (!body || typeof body.query !== 'string' || body.query.trim().length === 0) {
+  const raw = await req.json().catch(() => null);
+  const parsed = parseChatBody(raw);
+  if (!parsed.ok) {
     return NextResponse.json(
-      { ok: false, error: 'invalid_body', expected: '{ app?, userId?, mode?, query }' },
-      { status: 400 },
+      { ok: false, error: parsed.error, expected: parsed.expected },
+      { status: parsed.status },
     );
   }
-
-  const app = typeof body.app === 'string' ? body.app : 'flow182';
-  const userId = typeof body.userId === 'string' ? body.userId : undefined;
-  const mode =
-    body.mode === 'edit' || body.mode === 'agent' ? body.mode : ('ask' as const);
-  const query = body.query;
+  const { app, userId, mode, messages } = parsed.body;
 
   const encoder = new TextEncoder();
   const t0 = Date.now();
@@ -56,7 +51,7 @@ export async function POST(req: Request) {
             app,
             userId,
             mode,
-            messages: [{ role: 'user', content: query }],
+            messages,
           },
           {
             onContext: (ctx) => {
