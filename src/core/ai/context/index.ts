@@ -44,6 +44,7 @@ export {
   renderMemory,
 } from './prompt-compiler';
 export { sendWithContext } from './send-with-context';
+export { streamWithContext, type StreamWithContextOptions } from './stream-with-context';
 export type {
   BuiltContext,
   BuildContextOptions,
