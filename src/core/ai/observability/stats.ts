@@ -25,6 +25,8 @@ type Sample = {
   mode: string;
   app: string;
   error?: string;
+  tokens: number;
+  costUsd: number;
 };
 
 const samples: Sample[] = [];
@@ -47,6 +49,8 @@ export function aiStatsAuditSink(event: AuditEvent): void {
     mode: event.mode,
     app: event.app,
     error: event.error,
+    tokens: typeof event.tokens === 'number' ? event.tokens : 0,
+    costUsd: typeof event.costUsd === 'number' ? event.costUsd : 0,
   };
   samples.push(s);
   if (samples.length > MAX_SAMPLES) samples.splice(0, samples.length - MAX_SAMPLES);
@@ -65,7 +69,13 @@ export type AiStats = {
   avgLatencyMs: number;
   p50LatencyMs: number;
   p95LatencyMs: number;
-  perProvider: Record<string, { count: number; errors: number; avgMs: number }>;
+  totalTokens: number;
+  totalCostUsd: number;
+  avgTokens: number;
+  perProvider: Record<
+    string,
+    { count: number; errors: number; avgMs: number; tokens: number; costUsd: number }
+  >;
   perMode: Record<string, number>;
   perApp: Record<string, number>;
   recentErrors: { ts: string; provider: string; error: string; app: string }[];
@@ -93,23 +103,32 @@ export function getAiStats(): AiStats {
 
   const perProvider: AiStats['perProvider'] = {};
   for (const s of samples) {
-    const slot = perProvider[s.provider] ?? { count: 0, errors: 0, avgMs: 0 };
+    const slot =
+      perProvider[s.provider] ?? { count: 0, errors: 0, avgMs: 0, tokens: 0, costUsd: 0 };
     slot.count += 1;
     if (!s.ok) slot.errors += 1;
     slot.avgMs += s.latencyMs;
+    slot.tokens += s.tokens;
+    slot.costUsd += s.costUsd;
     perProvider[s.provider] = slot;
   }
   for (const k of Object.keys(perProvider)) {
     const p = perProvider[k];
     p.avgMs = p.count > 0 ? Math.round(p.avgMs / p.count) : 0;
+    p.costUsd = Math.round(p.costUsd * 1_000_000) / 1_000_000;
   }
 
   const perMode: Record<string, number> = {};
   const perApp: Record<string, number> = {};
+  let totalTokens = 0;
+  let totalCostUsd = 0;
   for (const s of samples) {
     perMode[s.mode] = (perMode[s.mode] ?? 0) + 1;
     perApp[s.app] = (perApp[s.app] ?? 0) + 1;
+    totalTokens += s.tokens;
+    totalCostUsd += s.costUsd;
   }
+  totalCostUsd = Math.round(totalCostUsd * 1_000_000) / 1_000_000;
 
   return {
     totalRequests: total,
@@ -118,6 +137,9 @@ export function getAiStats(): AiStats {
     avgLatencyMs: avg,
     p50LatencyMs: percentile(latencies, 50),
     p95LatencyMs: percentile(latencies, 95),
+    totalTokens,
+    totalCostUsd,
+    avgTokens: total > 0 ? Math.round(totalTokens / total) : 0,
     perProvider,
     perMode,
     perApp,

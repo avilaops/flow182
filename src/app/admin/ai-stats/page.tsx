@@ -9,7 +9,13 @@ type AiStats = {
   avgLatencyMs: number;
   p50LatencyMs: number;
   p95LatencyMs: number;
-  perProvider: Record<string, { count: number; errors: number; avgMs: number }>;
+  totalTokens: number;
+  totalCostUsd: number;
+  avgTokens: number;
+  perProvider: Record<
+    string,
+    { count: number; errors: number; avgMs: number; tokens: number; costUsd: number }
+  >;
   perMode: Record<string, number>;
   perApp: Record<string, number>;
   recentErrors: { ts: string; provider: string; error: string; app: string }[];
@@ -84,6 +90,20 @@ export default function AiStatsPage() {
             <Card label="p50 / p95" value={`${stats.p50LatencyMs} / ${stats.p95LatencyMs}ms`} />
           </section>
 
+          <section className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-3">
+            <Card label="Tokens (total)" value={stats.totalTokens.toLocaleString()} hint={`avg ${stats.avgTokens}/req`} />
+            <Card
+              label="Custo estimado"
+              value={`$${stats.totalCostUsd.toFixed(4)}`}
+              hint={`USD · ${stats.totalRequests} req`}
+              tone={stats.totalCostUsd > 0 ? 'red' : 'zinc'}
+            />
+            <Card
+              label="Custo médio/req"
+              value={`$${stats.totalRequests ? (stats.totalCostUsd / stats.totalRequests).toFixed(6) : '0.000000'}`}
+            />
+          </section>
+
           <section className="mb-6">
             <h2 className="mb-2 text-sm font-semibold text-zinc-700">Por provider</h2>
             <table className="w-full table-auto border-collapse text-sm">
@@ -93,6 +113,8 @@ export default function AiStatsPage() {
                   <th className="px-2 py-1">Count</th>
                   <th className="px-2 py-1">Errors</th>
                   <th className="px-2 py-1">Avg ms</th>
+                  <th className="px-2 py-1">Tokens</th>
+                  <th className="px-2 py-1">Cost</th>
                   <th className="px-2 py-1">Share</th>
                 </tr>
               </thead>
@@ -103,6 +125,8 @@ export default function AiStatsPage() {
                     <td className="px-2 py-1">{v.count}</td>
                     <td className={'px-2 py-1 ' + (v.errors ? 'text-red-600' : '')}>{v.errors}</td>
                     <td className="px-2 py-1">{v.avgMs}</td>
+                    <td className="px-2 py-1">{v.tokens.toLocaleString()}</td>
+                    <td className="px-2 py-1">${v.costUsd.toFixed(6)}</td>
                     <td className="px-2 py-1">
                       <Bar pct={stats.totalRequests ? (v.count / stats.totalRequests) * 100 : 0} />
                     </td>
@@ -110,7 +134,7 @@ export default function AiStatsPage() {
                 ))}
                 {Object.keys(stats.perProvider).length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-2 py-2 text-zinc-400">Nenhuma chamada ainda.</td>
+                    <td colSpan={7} className="px-2 py-2 text-zinc-400">Nenhuma chamada ainda.</td>
                   </tr>
                 )}
               </tbody>

@@ -27,6 +27,10 @@ export type AuditEvent = {
   model?: string;
   ok: boolean;
   error?: string;
+  /** Tokens totais consumidos (prompt+completion) quando conhecidos/estimados. */
+  tokens?: number | null;
+  /** Custo estimado em USD baseado em pricing por modelo. 0 para modelos locais. */
+  costUsd?: number | null;
 };
 
 export type AuditSink = (event: AuditEvent) => void;

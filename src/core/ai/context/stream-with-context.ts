@@ -13,6 +13,7 @@
 import type { AIMessage, AIRequest, AIStreamChunk } from '../layer/types';
 import { aiGateway } from '../layer/gateway';
 import { emitAuditEvent } from '../security/audit';
+import { costFor, estimateTokens } from '../observability/pricing';
 import { buildContext } from './builder';
 import { compileFullSystemMessage } from './prompt-compiler';
 import type { BuildContextOptions, BuiltContext } from './types';
@@ -47,6 +48,19 @@ export async function* streamWithContext(
     }
   } finally {
     try {
+      const provider = req.override?.provider ?? process.env.AI_PROVIDER ?? 'ollama';
+      const model =
+        req.override?.model ??
+        (provider === 'ollama'
+          ? process.env.OLLAMA_MODEL ?? 'gemma4:31b-cloud'
+          : provider === 'groq'
+          ? process.env.GROQ_MODEL ?? 'llama-3.1-8b-instant'
+          : 'unknown');
+      // Estimativa de tokens: prompt = system+messages, completion = bytes streamados.
+      const promptText =
+        systemContent + nonSystem.map((m) => m.content).join('\n');
+      const tokens = estimateTokens(promptText) + Math.ceil(totalDelta / 4);
+      const costUsd = costFor(provider, model, tokens);
       emitAuditEvent({
         kind: 'ai.gateway.send',
         app: req.app,
@@ -56,6 +70,10 @@ export async function* streamWithContext(
         tools: context.tools.map((t) => t.name),
         ragHits: context.ragChunks.length,
         latencyMs: Date.now() - tStart,
+        provider,
+        model,
+        tokens,
+        costUsd,
         ok: done,
         error: done ? undefined : `stream_aborted:bytes=${totalDelta}`,
       });

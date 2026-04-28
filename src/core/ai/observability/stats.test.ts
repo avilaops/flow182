@@ -69,4 +69,18 @@ describe('aiStatsAuditSink + getAiStats', () => {
     expect(s.perApp.flow182).toBe(2);
     expect(s.perApp.platform).toBe(1);
   });
+
+  it('agrega tokens e custo total + por provider', () => {
+    aiStatsAuditSink(gatewaySend({ provider: 'ollama', tokens: 500, costUsd: 0 }));
+    aiStatsAuditSink(gatewaySend({ provider: 'groq', tokens: 1000, costUsd: 0.06 }));
+    aiStatsAuditSink(gatewaySend({ provider: 'groq', tokens: 2000, costUsd: 0.12 }));
+    const s = getAiStats();
+    expect(s.totalTokens).toBe(3500);
+    expect(s.totalCostUsd).toBeCloseTo(0.18, 4);
+    expect(s.avgTokens).toBeCloseTo(Math.round(3500 / 3));
+    expect(s.perProvider.groq.tokens).toBe(3000);
+    expect(s.perProvider.groq.costUsd).toBeCloseTo(0.18, 4);
+    expect(s.perProvider.ollama.tokens).toBe(500);
+    expect(s.perProvider.ollama.costUsd).toBe(0);
+  });
 });
