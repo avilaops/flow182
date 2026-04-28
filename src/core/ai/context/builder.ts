@@ -9,6 +9,7 @@
  */
 
 import type { AIRequest } from '../layer/types';
+import { emitAuditEvent } from '../security/audit';
 import { resolveSecurity } from './security';
 import { ragSearch } from './rag';
 import { listAllowedTools } from './mcp';
@@ -41,7 +42,7 @@ export async function buildContext(
   // 5. Prompt Compiler.
   const systemPrompt = compileSystemPrompt(req.app, req.mode);
 
-  return {
+  const ctx: BuiltContext = {
     systemPrompt,
     userPrompt: query,
     ragChunks,
@@ -54,4 +55,23 @@ export async function buildContext(
       scopes: security.allowedScopes,
     },
   };
+
+  // 6. Audit (fire-and-forget — nunca bloqueia o pipeline).
+  try {
+    emitAuditEvent({
+      kind: 'ai.context.built',
+      app: req.app,
+      userId: req.userId,
+      mode: req.mode,
+      scopes: security.allowedScopes,
+      tools: tools.map((t) => t.name),
+      ragHits: ragChunks.length,
+      query,
+      ok: true,
+    });
+  } catch {
+    // ignore — audit não pode quebrar fluxo
+  }
+
+  return ctx;
 }

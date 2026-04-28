@@ -9,6 +9,7 @@
  */
 
 export { aiGateway } from './gateway';
+export { bootstrapProviders } from './bootstrap';
 export type {
   AIMode,
   AIRequest,
