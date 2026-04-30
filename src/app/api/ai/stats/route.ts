@@ -1,4 +1,3 @@
-import 'server-only';
 import { NextResponse } from 'next/server';
 
 import { bootstrapObservability, getAiStats } from '@/core/ai/observability';
