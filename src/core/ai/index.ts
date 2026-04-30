@@ -66,6 +66,7 @@
  */
 
 export * from './provider';
+export * from './provider-helpers';
 export * from './router';
 export * from './fallback';
 export * from './metrics';
