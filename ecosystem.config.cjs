@@ -1,6 +1,6 @@
 // Load env vars from shared file (PM2's env_file is unreliable across versions)
 const fs = require('fs');
-const envPath = '/opt/flow182/shared/.env';
+const envPath = '/opt/root/avilaops/flow182/shared/.env';
 const env = {};
 try {
   for (const line of fs.readFileSync(envPath, 'utf8').split('\n')) {
@@ -19,7 +19,7 @@ module.exports = {
     {
       name: 'flow182',
       script: 'server.js',
-      cwd: '/opt/flow182/current',
+      cwd: '/opt/root/avilaops/flow182/current',
       instances: 1,
       exec_mode: 'fork',
       env,

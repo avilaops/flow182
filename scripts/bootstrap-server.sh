@@ -27,6 +27,6 @@ command -v pm2 >/dev/null || npm i -g pm2
 pm2 -v
 pm2 startup systemd -u root --hp /root || true
 
-mkdir -p /var/log/flow182 /opt/flow182 /opt/flow182/releases /opt/flow182/shared
+mkdir -p /var/log/flow182 /opt/root/avilaops/flow182 /opt/root/avilaops/flow182/releases /opt/root/avilaops/flow182/shared
 
 echo '=== Done ==='

@@ -1,7 +1,7 @@
 ﻿import pkg from 'pg';
 const { Client } = pkg;
 import { readFileSync } from 'fs';
-const env = readFileSync('/opt/flow182/shared/.env', 'utf8');
+const env = readFileSync('/opt/root/avilaops/flow182/shared/.env', 'utf8');
 const m = env.match(/^DATABASE_URL=(.+)$/m);
 if (!m) { console.error('no DATABASE_URL'); process.exit(1); }
 const sql = `

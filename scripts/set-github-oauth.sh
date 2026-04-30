@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Sets GitHub OAuth credentials on /opt/flow182/shared/.env and reloads pm2.
+# Sets GitHub OAuth credentials on /opt/root/avilaops/flow182/shared/.env and reloads pm2.
 set -euo pipefail
-ENV_FILE=/opt/flow182/shared/.env
+ENV_FILE=/opt/root/avilaops/flow182/shared/.env
 TS=$(date +%s)
 
 if [ ! -f "$ENV_FILE" ]; then
@@ -26,6 +26,6 @@ upsert GITHUB_CLIENT_SECRET "$2"
 echo "Updated entries:"
 grep -E '^(GITHUB_CLIENT_ID|GITHUB_CLIENT_SECRET|GITHUB_WEBHOOK_SECRET|ENCRYPTION_KEY)=' "$ENV_FILE" | sed 's/=.*/=<hidden>/'
 
-cd /opt/flow182/current
+cd /opt/root/avilaops/flow182/current
 pm2 reload flow182 --update-env
 pm2 status flow182 --no-color | tail -5

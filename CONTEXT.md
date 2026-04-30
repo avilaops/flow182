@@ -382,8 +382,8 @@ Decide qual IA usar baseado em:
 1. **Push em `main`** → GitHub Actions
 2. **Build**: `npm run build` (Next.js standalone)
 3. **Tarball**: `.next/` + `public/` + `package.json` + `node_modules/`
-4. **SSH upload** → `/opt/flow182/releases/{timestamp}/`
-5. **Symlink**: `/opt/flow182/current` → release atual
+4. **SSH upload** → `/opt/root/avilaops/flow182/releases/{timestamp}/`
+5. **Symlink**: `/opt/root/avilaops/flow182/current` → release atual
 6. **PM2 reload**: zero-downtime
 
 ### PM2 Config (`ecosystem.config.cjs`)
@@ -392,7 +392,7 @@ Decide qual IA usar baseado em:
 {
   name: 'flow182',
   script: 'server.js',
-  cwd: '/opt/flow182/current',
+  cwd: '/opt/root/avilaops/flow182/current',
   instances: 1,
   exec_mode: 'fork',
   max_memory_restart: '512M',
@@ -621,7 +621,7 @@ npm run probe:llm    # Testa conexão com Ollama/Groq
 
 - Zero-downtime com PM2 reload
 - Sempre testar em staging antes de prod (quando staging existir)
-- Rollback via symlink `/opt/flow182/current` → release anterior
+- Rollback via symlink `/opt/root/avilaops/flow182/current` → release anterior
 
 ---
 

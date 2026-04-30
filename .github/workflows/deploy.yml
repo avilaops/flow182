@@ -24,7 +24,7 @@ jobs:
           NEXT_TELEMETRY_DISABLED: 1
           # Build-time env so server route modules that touch JWT/DB don't throw
           # during Next.js page-data collection. Real runtime values are set on
-          # the server via /opt/flow182/shared/.env.
+          # the server via /opt/root/avilaops/flow182/shared/.env.
           # NOTE: do NOT set NODE_ENV=production here — npm ci would skip
           # devDependencies and break the build (missing tsconfig paths/types).
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
@@ -72,7 +72,7 @@ jobs:
           FLOW182_ADMIN_EMAILS: ${{ vars.FLOW182_ADMIN_EMAILS || 'nicolas@avilaops.com' }}
         run: |
           # Build a managed .env containing ONLY keys this workflow controls.
-          # The deploy step merges this into /opt/flow182/shared/.env so any
+          # The deploy step merges this into /opt/root/avilaops/flow182/shared/.env so any
           # extra keys set manually on the server are preserved.
           cat > flow182.env <<'EOF'
           NODE_ENV=production
@@ -101,9 +101,9 @@ jobs:
         run: |
           REL=$(date +%Y%m%d-%H%M%S)
           echo "REL=$REL" >> $GITHUB_ENV
-          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/avilaops/flow182/releases/$REL /opt/avilaops/flow182/shared /var/log/flow182"
-          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avilaops/flow182/releases/$REL/
-          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avilaops/flow182/shared/.env.new
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/root/avilaops/flow182/releases/$REL /opt/root/avilaops/flow182/shared /var/log/flow182"
+          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/root/avilaops/flow182/releases/$REL/
+          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/root/avilaops/flow182/shared/.env.new
 
       - name: Activate release
         env:
@@ -115,25 +115,25 @@ jobs:
           set -e
           # Merge workflow-managed keys into the existing shared/.env so that
           # any keys present only on the server (e.g. set manually) are kept.
-          if [ -f /opt/avilaops/flow182/shared/.env ]; then
-            cp /opt/avilaops/flow182/shared/.env /opt/avilaops/flow182/shared/.env.bak
+          if [ -f /opt/root/avilaops/flow182/shared/.env ]; then
+            cp /opt/root/avilaops/flow182/shared/.env /opt/root/avilaops/flow182/shared/.env.bak
             awk -F= 'NR==FNR{ if ($0 ~ /^[A-Z]/) { split($0,p,"="); a[p[1]]=$0 } ; next }
                      /^[A-Z][A-Z0-9_]*=/{ split($0,p,"="); if (p[1] in a) { print a[p[1]]; delete a[p[1]]; next } }
                      { print }
                      END{ for (k in a) print a[k] }' \
-                     /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env.bak \
-                     > /opt/avilaops/flow182/shared/.env.merged
-            mv -f /opt/avilaops/flow182/shared/.env.merged /opt/avilaops/flow182/shared/.env
-            rm -f /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env.bak
+                     /opt/root/avilaops/flow182/shared/.env.new /opt/root/avilaops/flow182/shared/.env.bak \
+                     > /opt/root/avilaops/flow182/shared/.env.merged
+            mv -f /opt/root/avilaops/flow182/shared/.env.merged /opt/root/avilaops/flow182/shared/.env
+            rm -f /opt/root/avilaops/flow182/shared/.env.new /opt/root/avilaops/flow182/shared/.env.bak
           else
-            mv -f /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env
+            mv -f /opt/root/avilaops/flow182/shared/.env.new /opt/root/avilaops/flow182/shared/.env
           fi
-          chmod 600 /opt/avilaops/flow182/shared/.env
+          chmod 600 /opt/root/avilaops/flow182/shared/.env
 
-          cd "/opt/avilaops/flow182/releases/$REL"
+          cd "/opt/root/avilaops/flow182/releases/$REL"
           tar -xzf release.tar.gz
           rm release.tar.gz
-          ln -sf /opt/avilaops/flow182/shared/.env "/opt/avilaops/flow182/releases/$REL/.env"
+          ln -sf /opt/root/avilaops/flow182/shared/.env "/opt/root/avilaops/flow182/releases/$REL/.env"
 
           if [ -n "$PG_SUPERPASSWORD" ]; then
             export PGPASSWORD="$PG_SUPERPASSWORD"
@@ -144,7 +144,7 @@ jobs:
           # Apply all idempotent migrations in lexicographic order.
           # Uses DATABASE_URL from shared/.env (has correct flow182 creds).
           if [ -d db/migrations ]; then
-            DB_URL=$(grep '^DATABASE_URL=' /opt/avilaops/flow182/shared/.env | head -1 | cut -d= -f2-)
+            DB_URL=$(grep '^DATABASE_URL=' /opt/root/avilaops/flow182/shared/.env | head -1 | cut -d= -f2-)
             if [ -n "$DB_URL" ]; then
               echo "== Applying migrations =="
               for m in $(ls -1 db/migrations/*.sql 2>/dev/null | sort); do
@@ -158,12 +158,12 @@ jobs:
 
           command -v pm2 >/dev/null || npm install -g pm2
 
-          ln -sfn "/opt/avilaops/flow182/releases/$REL" /opt/avilaops/flow182/current
-          cd /opt/avilaops/flow182/current
+          ln -sfn "/opt/root/avilaops/flow182/releases/$REL" /opt/root/avilaops/flow182/current
+          cd /opt/root/avilaops/flow182/current
           pm2 startOrReload ecosystem.config.cjs --update-env
           pm2 save
 
-          cd /opt/avilaops/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          cd /opt/root/avilaops/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
           REMOTE
 
       - name: Sync nginx config

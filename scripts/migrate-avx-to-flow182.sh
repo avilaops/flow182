@@ -1,6 +1,6 @@
 #!/bin/bash
 # Reverts the avx rebrand back to flow182.
-# Renames /opt/avx → /opt/flow182, /var/log/avx → /var/log/flow182,
+# Renames /opt/avx → /opt/root/avilaops/flow182, /var/log/avx → /var/log/flow182,
 # updates shared/.env, replaces nginx vhost, adds redirect from avx.avilaops.com (optional),
 # and tears down the avx PM2 process. Idempotent.
 set -e
@@ -9,17 +9,18 @@ echo "=== 1. Stop avx pm2 if running ==="
 pm2 delete avx 2>/dev/null || echo "  no pm2 process 'avx'"
 pm2 delete flow182 2>/dev/null || true
 
-echo "=== 2. Rename /opt/avx -> /opt/flow182 ==="
-if [ -d /opt/flow182 ]; then
-  echo "  /opt/flow182 already exists, skipping"
+echo "=== 2. Rename /opt/avx -> /opt/root/avilaops/flow182 ==="
+if [ -d /opt/root/avilaops/flow182 ]; then
+  echo "  /opt/root/avilaops/flow182 already exists, skipping"
 elif [ -d /opt/avx ]; then
-  mv /opt/avx /opt/flow182
-  if [ -L /opt/flow182/current ]; then
-    OLD=$(readlink /opt/flow182/current)
-    NEW=$(echo "$OLD" | sed 's|/opt/avx|/opt/flow182|')
-    ln -sfn "$NEW" /opt/flow182/current
+  mkdir -p /opt/root/avilaops
+  mv /opt/avx /opt/root/avilaops/flow182
+  if [ -L /opt/root/avilaops/flow182/current ]; then
+    OLD=$(readlink /opt/root/avilaops/flow182/current)
+    NEW=$(echo "$OLD" | sed 's|/opt/avx|/opt/root/avilaops/flow182|')
+    ln -sfn "$NEW" /opt/root/avilaops/flow182/current
     if [ -d "$NEW" ]; then
-      ln -sf /opt/flow182/shared/.env "$NEW/.env"
+      ln -sf /opt/root/avilaops/flow182/shared/.env "$NEW/.env"
     fi
   fi
 fi
@@ -33,14 +34,14 @@ fi
 mkdir -p /var/log/flow182
 
 echo "=== 4. Patch shared/.env ==="
-if [ -f /opt/flow182/shared/.env ]; then
-  sed -i 's|/opt/avx|/opt/flow182|g; s|avx.avilaops.com|flow182.avilaops.com|g' /opt/flow182/shared/.env
+if [ -f /opt/root/avilaops/flow182/shared/.env ]; then
+  sed -i 's|/opt/avx|/opt/root/avilaops/flow182|g; s|avx.avilaops.com|flow182.avilaops.com|g' /opt/root/avilaops/flow182/shared/.env
   # DB stays "flow182" (already correct in earlier setup)
-  sed -i -E 's|(DATABASE_URL=postgresql://[^@]+@[^/]+/)avx|\1flow182|' /opt/flow182/shared/.env
+  sed -i -E 's|(DATABASE_URL=postgresql://[^@]+@[^/]+/)avx|\1flow182|' /opt/root/avilaops/flow182/shared/.env
   echo "  current vars:"
-  grep -E '^(NEXT_PUBLIC_APP_URL|DATABASE_URL|NODE_ENV|PORT)=' /opt/flow182/shared/.env || true
+  grep -E '^(NEXT_PUBLIC_APP_URL|DATABASE_URL|NODE_ENV|PORT)=' /opt/root/avilaops/flow182/shared/.env || true
 else
-  echo "  /opt/flow182/shared/.env not found — make sure CI deploy has run"
+  echo "  /opt/root/avilaops/flow182/shared/.env not found — make sure CI deploy has run"
 fi
 
 echo "=== 5. Replace nginx vhost ==="
@@ -89,4 +90,4 @@ nginx -t && systemctl reload nginx
 echo "=== nginx reloaded ==="
 
 echo "=== 6. Done. PM2 will be (re)started by next CI deploy or run manually:"
-echo "    cd /opt/flow182/current && pm2 start ecosystem.config.cjs && pm2 save"
+echo "    cd /opt/root/avilaops/flow182/current && pm2 start ecosystem.config.cjs && pm2 save"

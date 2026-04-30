@@ -2,7 +2,7 @@
 set -e
 WEBHOOK=$(openssl rand -hex 32)
 ENCKEY=$(openssl rand -hex 32)
-ENV=/opt/flow182/shared/.env
+ENV=/opt/root/avilaops/flow182/shared/.env
 cp "$ENV" "$ENV.bak.$(date +%s)"
 grep -v -E '^(GITHUB_WEBHOOK_SECRET|ENCRYPTION_KEY|GITHUB_CLIENT_ID|GITHUB_CLIENT_SECRET)=' "$ENV" > /tmp/.env.new
 printf 'GITHUB_WEBHOOK_SECRET=%s\n' "$WEBHOOK" >> /tmp/.env.new

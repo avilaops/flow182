@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-ENV_FILE=/opt/flow182/shared/.env
+ENV_FILE=/opt/root/avilaops/flow182/shared/.env
 
 # 1) Instala Ollama (idempotente)
 if ! command -v ollama >/dev/null 2>&1; then

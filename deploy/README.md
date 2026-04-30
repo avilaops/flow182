@@ -66,9 +66,9 @@ git push origin main
 O workflow faz:
 
 1. `npm ci && npm run build` — empacota `.next/standalone` + static + db + scripts
-2. SSH upload → `/opt/flow182/releases/<timestamp>/`
+2. SSH upload → `/opt/root/avilaops/flow182/releases/<timestamp>/`
 3. Aplica `db/schema.sql` (idempotente, `CREATE IF NOT EXISTS`)
-4. Symlink `/opt/flow182/current` → release nova
+4. Symlink `/opt/root/avilaops/flow182/current` → release nova
 5. `pm2 startOrReload` — reload zero-downtime
 6. Mantém últimas 5 releases
 7. Atualiza DNS A `flow182.avilaops.com` no Cloudflare (proxied laranja)
@@ -86,8 +86,8 @@ ssh root@178.104.195.66 "pm2 status flow182"
 
 ```bash
 ssh root@178.104.195.66
-ls /opt/flow182/releases/
-ln -sfn /opt/flow182/releases/<anterior> /opt/flow182/current
+ls /opt/root/avilaops/flow182/releases/
+ln -sfn /opt/root/avilaops/flow182/releases/<anterior> /opt/root/avilaops/flow182/current
 pm2 reload flow182
 ```
 
@@ -95,7 +95,7 @@ pm2 reload flow182
 
 ```bash
 ssh root@178.104.195.66
-cd /opt/flow182/current
+cd /opt/root/avilaops/flow182/current
 pm2 reload flow182
 pm2 logs flow182
 ```

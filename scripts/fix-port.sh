@@ -1,5 +1,5 @@
-sed -i 's|@127.0.0.1:5432/|@127.0.0.1:5433/|' /opt/flow182/shared/.env
-grep DATABASE_URL /opt/flow182/shared/.env
+sed -i 's|@127.0.0.1:5432/|@127.0.0.1:5433/|' /opt/root/avilaops/flow182/shared/.env
+grep DATABASE_URL /opt/root/avilaops/flow182/shared/.env
 echo --- recreate user/db on 5433 ---
 sudo -u postgres psql -p 5433 <<'SQL'
 DROP DATABASE IF EXISTS flow182;
@@ -12,7 +12,7 @@ sudo -u postgres psql -p 5433 -d flow182 -c "GRANT ALL ON SCHEMA public TO flow1
 echo --- test ---
 PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -c 'SELECT current_user;'
 echo --- schema ---
-PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -f /opt/flow182/current/db/schema.sql 2>&1 | tail -5
+PGPASSWORD=admin123 psql -h 127.0.0.1 -p 5433 -U flow182 -d flow182 -f /opt/root/avilaops/flow182/current/db/schema.sql 2>&1 | tail -5
 echo --- pm2 reload ---
 pm2 restart flow182 --update-env >/dev/null
 sleep 4
