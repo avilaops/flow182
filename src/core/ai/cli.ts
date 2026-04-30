@@ -138,7 +138,7 @@ async function listModels() {
     console.log(`\n${provider.toUpperCase()}:`);
     providerModels.forEach((m) => {
       const cost = m.pricing
-        ? `$${m.pricing.inputPerMillion}/M in, $${m.pricing.outputPerMillion}/M out`
+        ? `$${m.pricing.inputPerMillion || m.pricing.input}/M in, $${m.pricing.outputPerMillion || m.pricing.output}/M out`
         : 'Gratuito';
       console.log(`  - ${m.id}`);
       console.log(`    ${m.name} | Context: ${m.contextWindow} | ${cost}`);
@@ -244,12 +244,19 @@ async function showStats() {
   console.log('\nUSO (últimas chamadas):');
   const providers = aiRouter.getProviders();
   for (const provider of providers) {
-    const metrics = aiRouter.getMetrics(provider.name);
-    if (metrics.totalCalls > 0) {
+    const metrics = aiRouter.getMetrics(provider.name) as {
+      count: number;
+      successRate: number;
+      avgLatencyMs: number;
+      totalTokens: number;
+      cacheHitRate: number;
+      errors?: string[];
+    };
+    if (metrics.count > 0) {
       console.log(`  ${provider.name}:`);
-      console.log(`    Calls: ${metrics.totalCalls}`);
-      console.log(`    Errors: ${metrics.totalErrors}`);
-      console.log(`    Avg latency: ${metrics.avgLatency.toFixed(0)}ms`);
+      console.log(`    Calls: ${metrics.count}`);
+      console.log(`    Errors: ${metrics.errors?.length || 0}`);
+      console.log(`    Avg latency: ${metrics.avgLatencyMs.toFixed(0)}ms`);
     }
   }
 }

@@ -126,7 +126,7 @@ export class ReplicateProvider implements AIProvider {
     };
   }
 
-  async *stream(options: AICompletionOptions): AsyncGenerator<string> {
+  async stream(options: AICompletionOptions): Promise<ReadableStream<Uint8Array>> {
     if (!this.apiKey) {
       throw new Error('REPLICATE_API_TOKEN not configured');
     }
@@ -134,7 +134,7 @@ export class ReplicateProvider implements AIProvider {
     const modelPath = options.model.replace(this.prefix, '');
     const prompt = this.messagesToPrompt(options.messages);
 
-    const createResponse = await fetch(`${this.baseUrl}/predictions`, {
+    const response = await fetch(`${this.baseUrl}/predictions`, {
       method: 'POST',
       headers: {
         'Authorization': `Token ${this.apiKey}`,
@@ -152,38 +152,11 @@ export class ReplicateProvider implements AIProvider {
       }),
     });
 
-    if (!createResponse.ok) {
-      throw new Error(`Replicate API error: ${createResponse.statusText}`);
+    if (!response.ok) {
+      throw new Error(`Replicate API error: ${response.statusText}`);
     }
 
-    const reader = createResponse.body?.getReader();
-    if (!reader) throw new Error('No response body');
-
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.startsWith('event: output')) {
-          const nextLine = lines[lines.indexOf(line) + 1];
-          if (nextLine?.startsWith('data: ')) {
-            try {
-              const data = JSON.parse(nextLine.slice(6));
-              yield data;
-            } catch (e) {
-              // Ignore parse errors
-            }
-          }
-        }
-      }
-    }
+    return response.body!;
   }
 
   async healthCheck(): Promise<boolean> {

@@ -93,7 +93,7 @@ export class PerplexityProvider implements AIProvider {
     };
   }
 
-  async *stream(options: AICompletionOptions): AsyncGenerator<string> {
+  async stream(options: AICompletionOptions): Promise<ReadableStream<Uint8Array>> {
     if (!this.apiKey) {
       throw new Error('PERPLEXITY_API_KEY not configured');
     }
@@ -119,34 +119,7 @@ export class PerplexityProvider implements AIProvider {
       throw new Error(`Perplexity API error: ${response.statusText}`);
     }
 
-    const reader = response.body?.getReader();
-    if (!reader) throw new Error('No response body');
-
-    const decoder = new TextDecoder();
-    let buffer = '';
-
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
-      for (const line of lines) {
-        if (line.startsWith('data: ') && line !== 'data: [DONE]') {
-          try {
-            const data = JSON.parse(line.slice(6));
-            const content = data.choices[0]?.delta?.content;
-            if (content) {
-              yield content;
-            }
-          } catch (e) {
-            // Ignore parse errors
-          }
-        }
-      }
-    }
+    return response.body!;
   }
 
   async healthCheck(): Promise<boolean> {

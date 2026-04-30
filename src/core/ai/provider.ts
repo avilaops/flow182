@@ -15,6 +15,8 @@ export interface AICompletionOptions {
   messages: AIMessage[];
   temperature?: number;
   maxTokens?: number;
+  topP?: number;
+  stop?: string[];
   stream?: boolean;
 }
 
@@ -24,6 +26,12 @@ export interface AICompletionResult {
   model: string;
   provider: string;
   finishReason?: 'stop' | 'length' | 'error';
+  usage?: {
+    promptTokens: number;
+    completionTokens: number;
+    totalTokens: number;
+  };
+  metadata?: Record<string, any>;
 }
 
 export interface AIModelInfo {
@@ -31,11 +39,15 @@ export interface AIModelInfo {
   name: string;
   provider: string;
   contextWindow: number;
-  maxTokens: number;
+  maxTokens?: number;
+  maxOutputTokens?: number;
   pricing?: {
-    input: number;  // por 1M tokens
-    output: number; // por 1M tokens
+    input?: number;  // por 1M tokens
+    output?: number; // por 1M tokens
+    inputPerMillion?: number; // alias
+    outputPerMillion?: number; // alias
   };
+  features?: string[];
 }
 
 /**

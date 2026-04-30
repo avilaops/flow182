@@ -119,7 +119,8 @@ class AIRouter {
 
     try {
       let result: AICompletionResult;
-// Verifica rate limit do provider
+      
+      // Verifica rate limit do provider
       const canProceed = providerRateLimiter.canMakeRequest(provider.name, options.maxTokens || 2000);
       if (!canProceed) {
         throw new Error(`Rate limit exceeded for provider ${provider.name}`);
@@ -139,8 +140,7 @@ class AIRouter {
       }
 
       // Registra uso de rate limit
-      providerRateLimiter.recordRequest(result.provider, result.totalTokens || 0); result = await provider.complete(options);
-      }
+      providerRateLimiter.recordRequest(result.provider, result.totalTokens || 0);
 
       // Salva no cache (5 minutos)
       memoryCache.set(cacheKey, result, 300);

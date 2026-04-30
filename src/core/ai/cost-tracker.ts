@@ -156,8 +156,8 @@ class AICostTracker {
     // Estima tokens de input (aproximação: 4 chars = 1 token)
     const estimatedInputTokens = Math.ceil(prompt.length / 4);
 
-    const inputCost = (estimatedInputTokens / 1_000_000) * modelInfo.pricing.inputPerMillion;
-    const maxOutputCost = (maxOutputTokens / 1_000_000) * modelInfo.pricing.outputPerMillion;
+    const inputCost = (estimatedInputTokens / 1_000_000) * (modelInfo.pricing.inputPerMillion || modelInfo.pricing.input);
+    const maxOutputCost = (maxOutputTokens / 1_000_000) * (modelInfo.pricing.outputPerMillion || modelInfo.pricing.output);
     const estimatedCost = inputCost + maxOutputCost;
 
     const breakdown = [
