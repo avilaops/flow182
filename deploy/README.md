@@ -1,6 +1,10 @@
 # Flow 182 — Deploy (sem Docker)
 
-Deploy direto Node 20 + PM2 + Postgres 18 nativo + Caddy reverse proxy no servidor Hetzner.
+Deploy direto Node 20 + PM2 + Postgres 18 nativo no servidor Hetzner.
+
+**Opções de proxy:**
+- ✅ **Cloudflare Tunnel** (recomendado) — Tunnel seguro sem expor porta, SSL automático
+- ⚠️ **Caddy** (alternativa) — Reverse proxy tradicional com Let's Encrypt
 
 ## 1. Setup do servidor (uma vez)
 

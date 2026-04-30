@@ -101,9 +101,9 @@ jobs:
         run: |
           REL=$(date +%Y%m%d-%H%M%S)
           echo "REL=$REL" >> $GITHUB_ENV
-          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/flow182/releases/$REL /opt/flow182/shared /var/log/flow182"
-          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/releases/$REL/
-          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/flow182/shared/.env.new
+          ssh -i ~/.ssh/id_ed25519 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "mkdir -p /opt/avilaops/flow182/releases/$REL /opt/avilaops/flow182/shared /var/log/flow182"
+          scp -i ~/.ssh/id_ed25519 release.tar.gz ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avilaops/flow182/releases/$REL/
+          scp -i ~/.ssh/id_ed25519 flow182.env ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}:/opt/avilaops/flow182/shared/.env.new
 
       - name: Activate release
         env:
@@ -115,25 +115,25 @@ jobs:
           set -e
           # Merge workflow-managed keys into the existing shared/.env so that
           # any keys present only on the server (e.g. set manually) are kept.
-          if [ -f /opt/flow182/shared/.env ]; then
-            cp /opt/flow182/shared/.env /opt/flow182/shared/.env.bak
+          if [ -f /opt/avilaops/flow182/shared/.env ]; then
+            cp /opt/avilaops/flow182/shared/.env /opt/avilaops/flow182/shared/.env.bak
             awk -F= 'NR==FNR{ if ($0 ~ /^[A-Z]/) { split($0,p,"="); a[p[1]]=$0 } ; next }
                      /^[A-Z][A-Z0-9_]*=/{ split($0,p,"="); if (p[1] in a) { print a[p[1]]; delete a[p[1]]; next } }
                      { print }
                      END{ for (k in a) print a[k] }' \
-                     /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak \
-                     > /opt/flow182/shared/.env.merged
-            mv -f /opt/flow182/shared/.env.merged /opt/flow182/shared/.env
-            rm -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env.bak
+                     /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env.bak \
+                     > /opt/avilaops/flow182/shared/.env.merged
+            mv -f /opt/avilaops/flow182/shared/.env.merged /opt/avilaops/flow182/shared/.env
+            rm -f /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env.bak
           else
-            mv -f /opt/flow182/shared/.env.new /opt/flow182/shared/.env
+            mv -f /opt/avilaops/flow182/shared/.env.new /opt/avilaops/flow182/shared/.env
           fi
-          chmod 600 /opt/flow182/shared/.env
+          chmod 600 /opt/avilaops/flow182/shared/.env
 
-          cd "/opt/flow182/releases/$REL"
+          cd "/opt/avilaops/flow182/releases/$REL"
           tar -xzf release.tar.gz
           rm release.tar.gz
-          ln -sf /opt/flow182/shared/.env "/opt/flow182/releases/$REL/.env"
+          ln -sf /opt/avilaops/flow182/shared/.env "/opt/avilaops/flow182/releases/$REL/.env"
 
           if [ -n "$PG_SUPERPASSWORD" ]; then
             export PGPASSWORD="$PG_SUPERPASSWORD"
@@ -144,7 +144,7 @@ jobs:
           # Apply all idempotent migrations in lexicographic order.
           # Uses DATABASE_URL from shared/.env (has correct flow182 creds).
           if [ -d db/migrations ]; then
-            DB_URL=$(grep '^DATABASE_URL=' /opt/flow182/shared/.env | head -1 | cut -d= -f2-)
+            DB_URL=$(grep '^DATABASE_URL=' /opt/avilaops/flow182/shared/.env | head -1 | cut -d= -f2-)
             if [ -n "$DB_URL" ]; then
               echo "== Applying migrations =="
               for m in $(ls -1 db/migrations/*.sql 2>/dev/null | sort); do
@@ -158,12 +158,12 @@ jobs:
 
           command -v pm2 >/dev/null || npm install -g pm2
 
-          ln -sfn "/opt/flow182/releases/$REL" /opt/flow182/current
-          cd /opt/flow182/current
+          ln -sfn "/opt/avilaops/flow182/releases/$REL" /opt/avilaops/flow182/current
+          cd /opt/avilaops/flow182/current
           pm2 startOrReload ecosystem.config.cjs --update-env
           pm2 save
 
-          cd /opt/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
+          cd /opt/avilaops/flow182/releases && ls -1t | tail -n +6 | xargs -r rm -rf
           REMOTE
 
       - name: Sync nginx config
@@ -184,21 +184,11 @@ jobs:
           echo "nginx reloaded"
           REMOTE
 
-      - name: Cloudflare DNS (idempotent)
-        env:
-          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
-          IP: ${{ secrets.SSH_HOST }}
+      - name: Ensure Cloudflare Tunnel
         run: |
-          if [ -z "$CF_TOKEN" ]; then echo "no CF token, skip"; exit 0; fi
-          EXISTING=$(curl -sS -H "Authorization: Bearer $CF_TOKEN" \
-            "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records?name=flow182.avilaops.com&type=A" \
-            | grep -oE '"id":"[a-f0-9]+"' | head -1 | cut -d'"' -f4)
-          DATA="{\"type\":\"A\",\"name\":\"flow182\",\"content\":\"$IP\",\"ttl\":1,\"proxied\":true}"
-          if [ -n "$EXISTING" ]; then
-            curl -sS -X PUT "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records/$EXISTING" \
-              -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$DATA"
-          else
-            curl -sS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE/dns_records" \
-              -H "Authorization: Bearer $CF_TOKEN" -H "Content-Type: application/json" --data "$DATA"
-          fi
+          # Cloudflare Tunnel deve ser configurado manualmente no servidor
+          # usando: cloudflared tunnel create flow182
+          # Depois configurar: flow182.avilaops.com -> http://localhost:3182
+          # O tunnel cria automaticamente o DNS record no Cloudflare
+          echo "Cloudflare Tunnel gerenciado via cloudflared no servidor"
+          echo "Verifique: https://one.dash.cloudflare.com/"
