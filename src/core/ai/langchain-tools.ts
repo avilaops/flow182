@@ -22,18 +22,18 @@ abstract class BaseMCPTool extends Tool {
   ): Promise<string> {
     try {
       const actionInput: ActionInput = {
-        type: type as any,
-        input,
+        type: type as ActionInput['type'],
+        payload: input,
         projectId,
         userId
       };
 
       const result = await executeAction(actionInput);
 
-      if (result.success) {
-        return JSON.stringify(result.output, null, 2);
+      if (result.ok) {
+        return JSON.stringify(result.data, null, 2);
       } else {
-        return `Error: ${result.error || 'Action failed'}`;
+        return `Error: ${result.error}`;
       }
     } catch (error) {
       return `Error: ${error instanceof Error ? error.message : 'Unknown error'}`;
@@ -60,7 +60,7 @@ export class CreateFileTool extends BaseMCPTool {
   async _call(input: string): Promise<string> {
     const parsed = JSON.parse(input);
     return this.executeMCPAction(
-      'create_file',
+      'file.create',
       { path: parsed.path, content: parsed.content },
       parsed.projectId,
       parsed.userId
@@ -83,7 +83,7 @@ export class ReadFileTool extends BaseMCPTool {
   async _call(input: string): Promise<string> {
     const parsed = JSON.parse(input);
     return this.executeMCPAction(
-      'read_file',
+      'project.read',
       { path: parsed.path },
       parsed.projectId,
       parsed.userId
@@ -106,7 +106,7 @@ export class EditFileTool extends BaseMCPTool {
   async _call(input: string): Promise<string> {
     const parsed = JSON.parse(input);
     return this.executeMCPAction(
-      'edit_file',
+      'file.update',
       { path: parsed.path, content: parsed.content },
       parsed.projectId,
       parsed.userId
@@ -133,7 +133,7 @@ export class RunCommandTool extends BaseMCPTool {
   async _call(input: string): Promise<string> {
     const parsed = JSON.parse(input);
     return this.executeMCPAction(
-      'run_command',
+      'project.build',
       { command: parsed.command },
       parsed.projectId,
       parsed.userId

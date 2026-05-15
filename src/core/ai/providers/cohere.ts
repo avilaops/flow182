@@ -110,6 +110,9 @@ export class CohereProvider implements AIProvider {
       usage: {
         promptTokens: data.meta?.tokens?.input_tokens || 0,
         completionTokens: data.meta?.tokens?.output_tokens || 0,
+        totalTokens:
+          (data.meta?.tokens?.input_tokens || 0) +
+          (data.meta?.tokens?.output_tokens || 0),
       },
       totalTokens:
         (data.meta?.tokens?.input_tokens || 0) +

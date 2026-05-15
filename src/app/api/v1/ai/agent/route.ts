@@ -9,6 +9,7 @@
  * - Custom agent
  */
 
+import { timingSafeEqual } from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   createAgent,
@@ -18,6 +19,48 @@ import {
   createRefactoringAgent,
   createDocumentationAgent
 } from '@/core/ai/langchain-agents';
+import { getSessionUser } from '@/modules/auth';
+
+type AuthorizedUser = { id: number };
+
+function getBearerToken(request: NextRequest): string | null {
+  const authorization = request.headers.get('authorization');
+  if (!authorization) return null;
+
+  const [scheme, token] = authorization.split(/\s+/, 2);
+  if (scheme?.toLowerCase() !== 'bearer' || !token) return null;
+
+  return token;
+}
+
+function secureTokenEquals(actual: string, expected: string): boolean {
+  const actualBuffer = Buffer.from(actual);
+  const expectedBuffer = Buffer.from(expected);
+
+  return (
+    actualBuffer.length === expectedBuffer.length &&
+    timingSafeEqual(actualBuffer, expectedBuffer)
+  );
+}
+
+async function getAuthorizedUser(
+  request: NextRequest,
+  requestedUserId?: unknown
+): Promise<AuthorizedUser | null> {
+  const sessionUser = await getSessionUser();
+  if (sessionUser) return { id: sessionUser.id };
+
+  const automationToken = process.env.FLOW182_N8N_AGENT_TOKEN || process.env.FLOW182_AUTOMATION_TOKEN;
+  const bearerToken = getBearerToken(request);
+  if (!automationToken || !bearerToken || !secureTokenEquals(bearerToken, automationToken)) {
+    return null;
+  }
+
+  const fallbackUserId = Number(process.env.FLOW182_N8N_USER_ID || 1);
+  const userId = Number(requestedUserId || fallbackUserId);
+
+  return { id: Number.isFinite(userId) && userId > 0 ? userId : fallbackUserId };
+}
 
 // ============================================================================
 // POST /api/v1/ai/agent
@@ -32,9 +75,17 @@ export async function POST(request: NextRequest) {
       agentType = 'general',
       task,
       projectId,
-      userId,
+      userId: requestedUserId,
       options = {}
     } = body;
+
+    const authorizedUser = await getAuthorizedUser(request, requestedUserId);
+    if (!authorizedUser) {
+      return NextResponse.json(
+        { error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
 
     if (!task) {
       return NextResponse.json(
@@ -43,12 +94,14 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!projectId || !userId) {
+    if (!projectId) {
       return NextResponse.json(
-        { error: 'projectId and userId are required' },
+        { error: 'projectId is required' },
         { status: 400 }
       );
     }
+
+    const userId = authorizedUser.id;
 
     // Criar agent baseado no tipo
     let agent;

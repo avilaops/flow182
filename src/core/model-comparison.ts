@@ -74,9 +74,11 @@ class ModelComparison {
 
         let estimatedCost = 0;
         if (pricing) {
+          const inputPerMillion = pricing.inputPerMillion ?? pricing.input ?? 0;
+          const outputPerMillion = pricing.outputPerMillion ?? pricing.output ?? 0;
           estimatedCost =
-            (promptTokens / 1_000_000) * pricing.inputPerMillion +
-            (completionTokens / 1_000_000) * pricing.outputPerMillion;
+            (promptTokens / 1_000_000) * inputPerMillion +
+            (completionTokens / 1_000_000) * outputPerMillion;
         }
 
         return {

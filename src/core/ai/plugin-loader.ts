@@ -38,6 +38,7 @@ export interface PluginMetadata {
   description?: string;
   tags?: string[];
   priority?: number;
+  configRequired?: string[];
 }
 
 export interface ProviderPlugin {

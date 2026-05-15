@@ -139,5 +139,3 @@ export {
   indexProjectFiles,
   clearVectorStore
 };
-
-export type { DocumentToIndex };

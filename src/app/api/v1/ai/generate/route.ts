@@ -14,7 +14,7 @@ import { NextRequest, NextResponse } from 'next/server';
 export async function GET() {
   try {
     const config = {
-      ollama: !!process.env.OLLAMA_URL,
+      ollama: !!(process.env.OLLAMA_BASE_URL || process.env.OLLAMA_URL),
       groq: !!process.env.GROQ_API_KEY,
       gemini: !!process.env.GEMINI_API_KEY,
       deepseek: !!process.env.DEEPSEEK_API_KEY,

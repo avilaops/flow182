@@ -15,6 +15,8 @@
 
 import type { AIModelInfo } from './provider';
 
+type PricingInfo = NonNullable<AIModelInfo['pricing']>;
+
 export interface CostEntry {
   userId: number;
   projectId?: number | null;
@@ -47,14 +49,16 @@ class AICostTracker {
   calculateCost(
     inputTokens: number,
     outputTokens: number,
-    pricing?: { inputPerMillion: number; outputPerMillion: number },
+    pricing?: PricingInfo,
   ): { inputCost: number; outputCost: number; totalCost: number } {
     if (!pricing) {
       return { inputCost: 0, outputCost: 0, totalCost: 0 };
     }
 
-    const inputCost = (inputTokens / 1_000_000) * pricing.inputPerMillion;
-    const outputCost = (outputTokens / 1_000_000) * pricing.outputPerMillion;
+    const inputPerMillion = pricing.inputPerMillion ?? pricing.input ?? 0;
+    const outputPerMillion = pricing.outputPerMillion ?? pricing.output ?? 0;
+    const inputCost = (inputTokens / 1_000_000) * inputPerMillion;
+    const outputCost = (outputTokens / 1_000_000) * outputPerMillion;
     const totalCost = inputCost + outputCost;
 
     return { inputCost, outputCost, totalCost };
@@ -156,8 +160,10 @@ class AICostTracker {
     // Estima tokens de input (aproximação: 4 chars = 1 token)
     const estimatedInputTokens = Math.ceil(prompt.length / 4);
 
-    const inputCost = (estimatedInputTokens / 1_000_000) * (modelInfo.pricing.inputPerMillion || modelInfo.pricing.input);
-    const maxOutputCost = (maxOutputTokens / 1_000_000) * (modelInfo.pricing.outputPerMillion || modelInfo.pricing.output);
+    const inputPerMillion = modelInfo.pricing.inputPerMillion ?? modelInfo.pricing.input ?? 0;
+    const outputPerMillion = modelInfo.pricing.outputPerMillion ?? modelInfo.pricing.output ?? 0;
+    const inputCost = (estimatedInputTokens / 1_000_000) * inputPerMillion;
+    const maxOutputCost = (maxOutputTokens / 1_000_000) * outputPerMillion;
     const estimatedCost = inputCost + maxOutputCost;
 
     const breakdown = [
@@ -182,7 +188,7 @@ export function recordAICost(
   model: string,
   inputTokens: number,
   outputTokens: number,
-  pricing?: { inputPerMillion: number; outputPerMillion: number },
+  pricing?: PricingInfo,
   projectId?: number,
 ): void {
   const costs = aiCostTracker.calculateCost(inputTokens, outputTokens, pricing);

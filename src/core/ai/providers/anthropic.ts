@@ -108,6 +108,7 @@ export class AnthropicProvider implements AIProvider {
       usage: {
         promptTokens: data.usage?.input_tokens || 0,
         completionTokens: data.usage?.output_tokens || 0,
+        totalTokens: (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0),
       },
       totalTokens: (data.usage?.input_tokens || 0) + (data.usage?.output_tokens || 0),
     };

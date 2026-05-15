@@ -32,6 +32,33 @@ export interface AgentExecutor {
   invoke(input: { input: string }): Promise<{ output: string; intermediateSteps?: any[] }>;
 }
 
+type ModelGeneration = {
+  text?: string;
+  message?: { content?: unknown };
+};
+
+type ModelResponse = {
+  content?: unknown;
+  generations?: ModelGeneration[];
+};
+
+function extractModelOutput(response: unknown): string {
+  if (typeof response === 'string') return response;
+  if (!response || typeof response !== 'object') return 'Sem resposta';
+
+  const modelResponse = response as ModelResponse;
+  const firstGeneration = modelResponse.generations?.[0];
+  if (firstGeneration) {
+    return String(firstGeneration.text || firstGeneration.message?.content || 'Sem resposta');
+  }
+
+  if ('content' in modelResponse) {
+    return String(modelResponse.content || 'Sem resposta');
+  }
+
+  return 'Sem resposta';
+}
+
 // ============================================================================
 // SIMPLE AGENT IMPLEMENTATION
 // ============================================================================
@@ -57,18 +84,7 @@ async function createAgent(config: AgentConfig): Promise<AgentExecutor> {
         const response = await model.invoke(messages as any);
         console.log('[Agent] Resposta recebida, tipo:', typeof response);
         
-        // Processar resposta do modelo
-        let outputText = 'Sem resposta';
-        if (typeof response === 'string') {
-          outputText = response;
-        } else if (response && typeof response === 'object') {
-          // Pode ser ChatResult ou BaseMessage
-          if ('generations' in response && response.generations?.[0]) {
-            outputText = response.generations[0].text || response.generations[0].message?.content || 'Sem resposta';
-          } else if ('content' in response) {
-            outputText = String(response.content || 'Sem resposta');
-          }
-        }
+        const outputText = extractModelOutput(response);
         
         console.log('[Agent] Output:', outputText?.substring(0, 50));
         
@@ -126,17 +142,7 @@ async function createRAGAgent(config: RAGAgentConfig): Promise<AgentExecutor> {
         const response = await model.invoke(messages as any);
         console.log('[RAGAgent] Resposta recebida, tipo:', typeof response);
         
-        // Processar resposta do modelo
-        let outputText = 'Sem resposta';
-        if (typeof response === 'string') {
-          outputText = response;
-        } else if (response && typeof response === 'object') {
-          if ('generations' in response && response.generations?.[0]) {
-            outputText = response.generations[0].text || response.generations[0].message?.content || 'Sem resposta';
-          } else if ('content' in response) {
-            outputText = String(response.content || 'Sem resposta');
-          }
-        }
+        const outputText = extractModelOutput(response);
         
         return {
           output: outputText,
@@ -242,5 +248,3 @@ export {
   createRefactoringAgent,
   createDocumentationAgent
 };
-
-export type { AgentConfig, RAGAgentConfig };

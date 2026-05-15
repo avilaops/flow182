@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { pluginLoader } from '@/core/ai/plugin-loader';
-import { getSessionUser } from '@/modules/auth/session';
+import { getSessionUser } from '@/modules/auth';
+import { isAdmin } from '@/modules/auth/admin';
 
 export async function GET(request: NextRequest) {
   try {
     const user = await getSessionUser();
-    if (!user || user.role !== 'admin') {
+    if (!isAdmin(user)) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
@@ -13,8 +14,8 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({
       plugins: plugins.map((plugin) => ({
-        name: plugin.name,
-        version: plugin.version,
+        name: plugin.provider.name,
+        version: plugin.metadata.version,
         description: plugin.metadata?.description,
         tags: plugin.metadata?.tags,
         priority: plugin.metadata?.priority,
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const user = await getSessionUser();
-    if (!user || user.role !== 'admin') {
+    if (!isAdmin(user)) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 
@@ -38,7 +39,12 @@ export async function POST(request: NextRequest) {
 
     switch (action) {
       case 'load-all':
-        const count = await pluginLoader.loadAll();
+        const before = pluginLoader.list().length;
+        await pluginLoader.loadFromDirectory(
+          process.env.AI_PROVIDER_PLUGINS_DIR || './plugins/ai-providers',
+          false,
+        );
+        const count = pluginLoader.list().length - before;
         return NextResponse.json({ 
           success: true, 
           message: `Loaded ${count} plugins`,
@@ -53,10 +59,10 @@ export async function POST(request: NextRequest) {
         });
 
       case 'reload':
-        const reloaded = pluginLoader.reload(plugin);
+        await pluginLoader.reload(plugin);
         return NextResponse.json({ 
-          success: reloaded, 
-          message: reloaded ? `Reloaded ${plugin}` : `Plugin not found: ${plugin}`,
+          success: true, 
+          message: `Reloaded ${plugin}`,
         });
 
       default:
@@ -70,7 +76,7 @@ export async function POST(request: NextRequest) {
 export async function DELETE(request: NextRequest) {
   try {
     const user = await getSessionUser();
-    if (!user || user.role !== 'admin') {
+    if (!isAdmin(user)) {
       return NextResponse.json({ error: 'Admin access required' }, { status: 403 });
     }
 

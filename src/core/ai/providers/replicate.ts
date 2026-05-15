@@ -113,11 +113,13 @@ export class ReplicateProvider implements AIProvider {
     return {
       content,
       model: options.model,
+      provider: this.name,
       usage: {
         promptTokens: 0,
         completionTokens: 0,
         totalTokens: 0,
       },
+      totalTokens: 0,
       finishReason: 'stop',
       metadata: {
         predictionId: result.id,

@@ -5,7 +5,8 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/modules/auth/session';
+import { getSessionUser } from '@/modules/auth';
+import { isAdmin } from '@/modules/auth/admin';
 import { aiRouter } from '@/core/ai/router';
 import { providerRegistry } from '@/core/ai/provider-registry';
 
@@ -62,7 +63,7 @@ export async function GET(req: NextRequest) {
 export async function PATCH(req: NextRequest) {
   try {
     const user = await getSessionUser();
-    if (!user || !user.is_admin) {
+    if (!isAdmin(user)) {
       return NextResponse.json({ error: 'Admin required' }, { status: 403 });
     }
 

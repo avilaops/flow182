@@ -5,7 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { getSessionUser } from '@/modules/auth/session';
+import { getSessionUser } from '@/modules/auth';
 import { providerRegistry } from '@/core/ai/provider-registry';
 import { aiRouter } from '@/core/ai/router';
 

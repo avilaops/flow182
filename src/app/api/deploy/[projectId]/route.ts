@@ -1,12 +1,27 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionUser } from '@/modules/auth';
-import { getProject, getProjectFiles } from '@/modules/projects';
+import { getProject } from '@/modules/projects';
 import { deployToHarness, updateDeployment } from '@/modules/deployment';
 import { query } from '@/infra/db';
 import { rateLimit, rateLimitHeaders } from '@/infra/rate-limit';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+type ProjectFile = {
+  path: string;
+  content: string;
+};
+
+async function getProjectFiles(projectId: number): Promise<ProjectFile[]> {
+  return query<ProjectFile>(
+    `SELECT path, content
+       FROM project_files
+      WHERE project_id = $1
+      ORDER BY path ASC`,
+    [projectId],
+  );
+}
 
 /**
  * POST /api/deploy/:projectId
@@ -38,8 +53,8 @@ export async function POST(
     }
 
     // Buscar projeto
-    const project = await getProject(projectId);
-    if (!project || project.user_id !== user.id) {
+    const project = await getProject(user.id, projectId);
+    if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 
@@ -153,8 +168,8 @@ export async function GET(
     }
 
     // Verificar se projeto pertence ao usuário
-    const project = await getProject(projectId);
-    if (!project || project.user_id !== user.id) {
+    const project = await getProject(user.id, projectId);
+    if (!project) {
       return NextResponse.json({ error: 'Project not found' }, { status: 404 });
     }
 

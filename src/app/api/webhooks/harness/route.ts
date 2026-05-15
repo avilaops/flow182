@@ -1,9 +1,26 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createHmac, timingSafeEqual } from 'crypto';
 import { HarnessClient } from '@/infra/harness';
 import { query } from '@/infra/db';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+
+function verifyHarnessSignature(raw: string, signature: string | null): boolean {
+  const secret = process.env.HARNESS_WEBHOOK_SECRET;
+  if (!secret) return false;
+  if (!signature || !signature.startsWith('sha256=')) return false;
+
+  const expected = signature.slice('sha256='.length);
+  const computed = createHmac('sha256', secret).update(raw).digest('hex');
+  if (computed.length !== expected.length) return false;
+
+  try {
+    return timingSafeEqual(Buffer.from(computed, 'hex'), Buffer.from(expected, 'hex'));
+  } catch {
+    return false;
+  }
+}
 
 /**
  * POST /api/webhooks/harness
@@ -12,7 +29,13 @@ export const dynamic = 'force-dynamic';
  */
 export async function POST(req: NextRequest) {
   try {
-    const event = await req.json();
+    const raw = await req.text();
+    const signature = req.headers.get('x-harness-signature-256') || req.headers.get('x-gitness-signature-256');
+    if (!verifyHarnessSignature(raw, signature)) {
+      return NextResponse.json({ error: 'invalid signature' }, { status: 401 });
+    }
+
+    const event = JSON.parse(raw);
 
     console.log('[webhook/harness] Event received:', event.trigger || event.type);
 

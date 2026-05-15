@@ -81,11 +81,13 @@ export class PerplexityProvider implements AIProvider {
     return {
       content: choice.message.content,
       model: options.model,
+      provider: this.name,
       usage: {
         promptTokens: data.usage.prompt_tokens,
         completionTokens: data.usage.completion_tokens,
         totalTokens: data.usage.total_tokens,
       },
+      totalTokens: data.usage.total_tokens,
       finishReason: choice.finish_reason,
       metadata: {
         citations: data.citations,
