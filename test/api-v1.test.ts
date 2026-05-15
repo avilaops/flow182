@@ -99,11 +99,89 @@ describe('/api/v1/build', () => {
   });
 });
 
+describe('/api/v1/ai/agent', () => {
+  it('GET should return public agent metadata', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/agent`);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveProperty('meta');
+    expect(data.meta).toHaveProperty('version', 'v1');
+  });
+
+  it('POST should require authentication or automation token', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/agent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentType: 'code-review', query: 'noop' }),
+    });
+    expect([401, 429]).toContain(res.status);
+    const data = await res.json();
+    expect(data).toHaveProperty('success', false);
+  });
+
+  it('POST with invalid bearer token → 401', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/agent`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        authorization: 'Bearer invalid-token-xyz',
+      },
+      body: JSON.stringify({ agentType: 'code-review', query: 'noop' }),
+    });
+    expect([401, 429]).toContain(res.status);
+  });
+});
+
+describe('/api/v1/ai/generate', () => {
+  it('GET should return endpoint info', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/generate`);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveProperty('meta');
+    expect(data.meta).toHaveProperty('version', 'v1');
+  });
+
+  it('POST should require authentication', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/generate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'hello' }),
+    });
+    expect([401, 429]).toContain(res.status);
+    const data = await res.json();
+    expect(data).toHaveProperty('success', false);
+  });
+});
+
+describe('/api/v1/ai/image', () => {
+  it('GET should return endpoint info', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/image`);
+    expect(res.status).toBe(200);
+    const data = await res.json();
+    expect(data).toHaveProperty('meta');
+    expect(data.meta).toHaveProperty('version', 'v1');
+  });
+
+  it('POST should require authentication', async () => {
+    const res = await fetch(`${BASE_URL}/api/v1/ai/image`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: 'a cat' }),
+    });
+    expect([401, 429]).toContain(res.status);
+    const data = await res.json();
+    expect(data).toHaveProperty('success', false);
+  });
+});
+
 describe('Response format consistency', () => {
   it('all v1 endpoints should have meta.version', async () => {
     const endpoints = [
       { url: '/api/v1/health', method: 'GET' },
       { url: '/api/v1/ai/chat', method: 'GET' },
+      { url: '/api/v1/ai/agent', method: 'GET' },
+      { url: '/api/v1/ai/generate', method: 'GET' },
+      { url: '/api/v1/ai/image', method: 'GET' },
     ];
 
     for (const { url, method } of endpoints) {
