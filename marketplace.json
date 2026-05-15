@@ -1,0 +1,8 @@
+﻿{
+  "plugins": [
+    {
+      "source": "github:avilainc/copilot-plugin-avilaops",
+      "ref": "v0.1.0"
+    }
+  ]
+}
