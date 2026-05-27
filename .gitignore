@@ -1,0 +1,17 @@
+node_modules/
+.next/
+out/
+.env
+.env.local
+.env*.local
+.env.production
+*.log
+.DS_Store
+.vscode/
+.idea/
+
+tsconfig.tsbuildinfo
+*.commitmsg.tmp
+
+# AI Provider Config
+ai-providers.json

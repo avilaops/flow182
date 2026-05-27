@@ -1,0 +1,8 @@
+﻿fix: correct AI provider types and add missing fields
+
+- Add both input/output and inputPerMillion/outputPerMillion to pricing
+- Add totalTokens to usage object
+- Add provider and totalTokens to completion results
+- Add maxTokens to model info
+- Fix stream return types
+- Add proper type casts in CLI

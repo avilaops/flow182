@@ -1,0 +1,138 @@
+{
+  "ollama": {
+    "enabled": true,
+    "priority": 100,
+    "tags": ["local", "free", "self-hosted"],
+    "rateLimit": {
+      "requestsPerMinute": 999999,
+      "tokensPerMinute": 999999,
+      "tokensPerDay": 999999
+    },
+    "fallback": [],
+    "metadata": {
+      "description": "Local Ollama instance - free and private",
+      "defaultModel": "gemma3:4b"
+    }
+  },
+  "groq": {
+    "enabled": true,
+    "priority": 90,
+    "tags": ["cloud", "fast", "free-tier"],
+    "rateLimit": {
+      "requestsPerMinute": 30,
+      "tokensPerMinute": 6000,
+      "tokensPerDay": 144000
+    },
+    "fallback": ["ollama"],
+    "metadata": {
+      "description": "Groq - Ultra-fast inference",
+      "defaultModel": "llama-3.3-70b-versatile"
+    }
+  },
+  "openai": {
+    "enabled": true,
+    "priority": 80,
+    "tags": ["gpt", "commercial", "high-quality"],
+    "rateLimit": {
+      "requestsPerMinute": 3500,
+      "tokensPerMinute": 90000,
+      "tokensPerDay": 2160000
+    },
+    "fallback": ["groq", "ollama"],
+    "metadata": {
+      "description": "OpenAI GPT models",
+      "defaultModel": "gpt-4-turbo"
+    }
+  },
+  "anthropic": {
+    "enabled": true,
+    "priority": 85,
+    "tags": ["claude", "commercial", "reasoning"],
+    "rateLimit": {
+      "requestsPerMinute": 1000,
+      "tokensPerMinute": 100000,
+      "tokensPerDay": 2400000
+    },
+    "fallback": ["openai", "groq"],
+    "metadata": {
+      "description": "Anthropic Claude models",
+      "defaultModel": "claude-3-5-sonnet-20241022"
+    }
+  },
+  "mistral": {
+    "enabled": true,
+    "priority": 70,
+    "tags": ["european", "commercial", "multilingual"],
+    "rateLimit": {
+      "requestsPerMinute": 1000,
+      "tokensPerMinute": 200000,
+      "tokensPerDay": 4800000
+    },
+    "fallback": ["groq", "ollama"],
+    "metadata": {
+      "description": "Mistral AI models",
+      "defaultModel": "mistral-large-latest"
+    }
+  },
+  "cohere": {
+    "enabled": true,
+    "priority": 65,
+    "tags": ["commercial", "enterprise"],
+    "rateLimit": {
+      "requestsPerMinute": 1000,
+      "tokensPerMinute": 100000,
+      "tokensPerDay": 2400000
+    },
+    "fallback": ["openai", "groq"],
+    "metadata": {
+      "description": "Cohere Command models",
+      "defaultModel": "command-r-plus"
+    }
+  },
+  "perplexity": {
+    "enabled": true,
+    "priority": 75,
+    "tags": ["search", "citations", "web-access"],
+    "rateLimit": {
+      "requestsPerMinute": 60,
+      "tokensPerMinute": 10000,
+      "tokensPerDay": 240000
+    },
+    "fallback": ["groq", "openai"],
+    "metadata": {
+      "description": "Perplexity Sonar - Web search enabled",
+      "defaultModel": "sonar-pro",
+      "features": ["web-search", "citations"]
+    }
+  },
+  "together": {
+    "enabled": true,
+    "priority": 60,
+    "tags": ["commercial", "open-models"],
+    "rateLimit": {
+      "requestsPerMinute": 600,
+      "tokensPerMinute": 60000,
+      "tokensPerDay": 1440000
+    },
+    "fallback": ["groq", "ollama"],
+    "metadata": {
+      "description": "Together AI - Open source models",
+      "defaultModel": "meta-llama/Meta-Llama-3.1-70B-Instruct-Turbo"
+    }
+  },
+  "replicate": {
+    "enabled": false,
+    "priority": 50,
+    "tags": ["commercial", "slow", "specialized"],
+    "rateLimit": {
+      "requestsPerMinute": 60,
+      "tokensPerMinute": 10000,
+      "tokensPerDay": 240000
+    },
+    "fallback": ["together", "groq"],
+    "metadata": {
+      "description": "Replicate - Model marketplace (slower due to cold starts)",
+      "defaultModel": "meta/llama-2-70b-chat"
+    }
+  }
+}

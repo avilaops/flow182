@@ -1,0 +1,78 @@
+# Flow182 — sessão (27/abr/2026)
+
+## Modelo da sessão
+Cada turno do usuário = 1 commit incremental. Padrão fixo:
+edit → `npx tsc --noEmit` (EXIT=0) → `git add` → commit (here-string) → push → CI watch (gh run) → smoke curl → atualizar memória.
+Backend e frontend devem ficar alinhados em todo commit.
+
+## Sequência de commits no main (mais recentes primeiro)
+- 4610dca onboarding ?mode=modular|legacy URL override (useSearchParams; precede localStorage) — CI ✅, prod 307
+- 167b055 onboarding modular toggle persistido em localStorage (flow182:onboarding:modular; SSR-safe) — CI ✅
+- 83eb9a6 dashboard drag-and-drop import (overlay + isFileDrag + dragDepth; reusa importFromFile) — CI ✅
+- 1f63612 atalho '/' foca a busca (useRef + branch no keydown) — CI ✅
+- a0baedb toast notifications (src/components/ui/Toast.tsx; substitui 14 alerts; mantém 2 confirms) — CI ✅
+- dc7a284 keyboard shortcuts (Esc/Ctrl+A/Del; isTyping guard) — CI ✅
+- 8e900fc URL state q/tpl/sort no /dashboard (debounce 200ms, replace) — CI ✅
+- 57ea641 sort dropdown (updated/created/name/views) — CI ✅
+- a4464cf rename inline (PATCH /api/projects/[id] { name }) — CI ✅
+- 103f9e8 toggle is_public no card (PATCH /api/projects/[id]) — CI ✅
+- c252893 bundle import / 98f2808 bulk export / 8db9138 select-all-filtered / d496ecc bulk-delete / 3d6e92f import / 193edad export / 3f81514 archive_at no card
+
+## Estado das fases (docs/Fase XX.md)
+- Fases 02–10 implementadas e em prod (lista: 02 RAG, 03 MCP, 04 Orchestrador, 05 Engines, 06 Deploy, 07 Status, 08 Testes, 09 UI Builder, 09.5 Plano de Negócios, 10 Onboarding modular).
+- Phase 10 completa: backend `/api/onboarding` aceita `mode: 'legacy' | 'modular'`, `OnboardingClient` tem checkbox + persistência localStorage + override URL.
+- `runFullProjectBuild` em `src/core/orchestrator/index.ts` ~linha 492.
+
+## Roadmap futuro (docs/Roadmap.md + docs/Fase 11-30) — todos TODO
+Criados em 27/abr/2026, aguardando commit/push:
+- F11 Embeddings reais · F12 AI usage real (tokens/custo) · F13 Credit system · F14 Multi-LLM · F15 Router de IA · F16 Cache inteligente · F17 Observability · F18 Testes de verdade · F19 Harden API · F20 Share/Explore viral · F21 Refatorar engines · F22 Deploy robusto · F23 Billing avançado · F24 Onboarding otimizado · F25 Analytics produto · F26 Template marketplace · F27 Versionamento · F28 Performance · F29 Segurança · F30 Multi-tenant.
+- Ordem prática recomendada: `11 → 12 → 13 → 14 → 15 → 17 → 20`.
+- Blocos: 💰 Dinheiro (12,13,23) | 🧠 IA core (11,14,15,16) | 🧪 Qualidade (17,18,19) | 🚀 Produto (20,24,26,27) | 🏗 Infra (21,22,28,29,30).
+- Dependências críticas: F13 ⟵ F12; F15 ⟵ F14; F16 ⟵ F11+F14; F23 ⟵ F12+F13; F25 ⟵ F17; F26 ⟵ F20+F23; F30 ⟵ F23+F29.
+- Próximo commit lógico: `git add docs/ && git commit -m "docs: roadmap fases 11-30"`.
+
+## Stubs identificados (revisão pasta-a-pasta 27/abr/2026)
+- 🟡 `src/engines/{unity,unreal,3d,gpu}/adapter.ts` (~30L cada) — só `web` (165L) é real → endereçar na F21.
+- 🟡 `src/core/rag/embeddings.ts` (~16L) — placeholder; gargalo do RAG → F11.
+- 🟡 `src/platform/` — só `direct.ts`; faltam http/groq/openai/gemini → F14.
+- ⚠️ `test/` cobertura baixa (5 arquivos, todos co-localizados) → F18.
+- 🔴 `infra/` raiz vazio · `db/schema.sql` raiz duplica `src/db/schema.sql` · `marketing.ts` + `marketing/` redundantes → limpeza pode ir em qualquer commit de housekeeping.
+- ⚠️ docs faltam Fase 01 e Fase 09 (sem o .5).
+
+## Convenções (NÃO violar)
+- Owner-scoped: `WHERE user_id = $1 AND id = $2`
+- Bulk: max 50 ids, ints positivos, rate-limit `project:write:<userId>` 60/60s
+- Commit message: PowerShell here-string `$msg = @"..."@` então `git commit -m $msg`
+- CI watch: `$id = (gh run list --limit 1 --json databaseId | ConvertFrom-Json)[0].databaseId; for($i=0; $i -lt 16; $i++){ Start-Sleep 25; $s = gh run view $id --json status,conclusion | ConvertFrom-Json; if($s.status -eq 'completed'){break} }`
+- Smoke: `curl.exe -sI https://flow182.avilaops.com/<rota> | Select -First 3`
+- tsc: `npx tsc --noEmit; echo "EXIT=$LASTEXITCODE"` deve dar EXIT=0
+- Lint warnings pré-existentes (aria-pressed no DashboardClient ~L575; inline-style no OnboardingClient): IGNORAR — não bloqueiam CI.
+- Deploy: GitHub Actions on push main → Hetzner 178.104.195.66 → /opt/flow182/{current,shared,releases} via pm2 reload (~3 min). nginx HTTP-only :80; Cloudflare TLS.
+- Stack: Next.js 14.2 App Router, TS strict, port 3182, Postgres 18 :5433, user/db `flow182`.
+
+## Arquivos-chave
+- `src/modules/projects/index.ts` — Project type + CRUD + bulk + import/export
+- `src/app/dashboard/DashboardClient.tsx` — UI completa (envolvido em `ToastProvider`)
+- `src/app/onboarding/OnboardingClient.tsx` — questionário + toggle modular (localStorage + ?mode=)
+- `src/app/api/onboarding/route.ts` — modo legacy/modular
+- `src/app/api/projects/[id]/route.ts` — PATCH `{ name?, description?, is_public? }`
+- `src/app/api/projects/{bulk-archive,bulk-delete,bulk-export,import}/route.ts`
+- `src/components/ui/Toast.tsx` — ToastProvider/useToast (success/error/info)
+- `src/core/orchestrator/index.ts` — `runFullProjectBuild`
+- `src/infra/rate-limit.ts` — `rateLimit(key, max, windowSec)`
+
+## Project type
+```ts
+type Project = { id, slug, name, description, status, is_public,
+  created_at, updated_at, archived_at, template_id,
+  blocks_json, schema_json }
+```
+
+## Export bundle format
+- Single: `{ format: 'flow182.project', version: 1, project, files[] }`
+- Bundle: `{ format: 'flow182.projects.bundle', version: 1, count, projects[] }`
+- Limites do import: máx 50 projetos, 50 files/projeto, 512KB/file, 200 char paths, sem `..` ou `/`. is_public sempre `false` no destino.
+
+## Servidor produção
+- Hetzner 178.104.195.66 root, SSH key `C:\Users\Administrador\.ssh\hetzner_new`
+- 16 containers Docker (iPaaS, SaúdePet, AvilaOps, Flow182)
