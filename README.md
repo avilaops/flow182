@@ -2,7 +2,7 @@
 
 **Construtor de Landing Pages e Apps com IA**
 
-Flow182 é uma plataforma de construção de landing pages e aplicações web alimentada por inteligência artificial. Permite criar projetos completos usando modelos de IA como Gemma, Groq e DeepSeek.
+Flow182 é uma plataforma de construção de landing pages e aplicações web alimentada por inteligência artificial. Permite criar projetos completos usando modelos de IA.
 
 ## 🚀 URL de Produção
 
@@ -12,7 +12,7 @@ Flow182 é uma plataforma de construção de landing pages e aplicações web al
 ## ✨ Funcionalidades
 
 - **Construtor de Apps:** Crie landing pages e aplicações web completas com assistência de IA
-- **Múltiplos Modelos de IA:** Suporte para Ollama (local), Groq (cloud) e DeepSeek (cloud)
+- **Múltiplos Modelos de IA:** Suporte para múltiplos provedores (local e cloud)
 - **Chat com IA:** Interface de chat conversacional para interação com modelos
 - **Gerenciamento de Projetos:** Crie, edite e gerencie múltiplos projetos
 - **Templates:** Use templates pré-definidos para acelerar o desenvolvimento
@@ -24,14 +24,14 @@ Flow182 é uma plataforma de construção de landing pages e aplicações web al
 - **Frontend:** Next.js 14, React, TypeScript, TailwindCSS
 - **Backend:** Next.js API Routes
 - **Banco de Dados:** PostgreSQL
-- **IA:** Ollama, Groq, DeepSeek
+- **IA:** Múltiplos provedores
 - **Autenticação:** Sistema de sessões próprio
 
 ## 📋 Pré-requisitos
 
 - Node.js 18+
 - PostgreSQL
-- Ollama (para modelos locais) ou API keys para Groq/DeepSeek
+- Ollama (para modelos locais) ou API keys para provedores cloud
 
 ## 🔧 Configuração
 
@@ -61,11 +61,8 @@ OLLAMA_BASE_URL=http://127.0.0.1:11434
 OLLAMA_MODEL=gemma4
 OLLAMA_API_KEY=
 
-# Groq (Cloud) - Opcional
-GROQ_API_KEY=your_groq_api_key
-
-# DeepSeek (Cloud) - Opcional
-DEEPSEEK_API_KEY=your_deepseek_api_key
+# Provedores Cloud - Opcional
+# Configure as API keys dos provedores desejados
 
 # Server
 PORT=3183
@@ -140,19 +137,7 @@ flow182/
 
 ## 🤖 Modelos de IA Suportados
 
-### Ollama (Local)
-- gemma4
-- llama3.2
-- mistral
-
-### Groq (Cloud)
-- llama-3.1-8b-instant
-- llama-3.3-70b-versatile
-- mixtral-8x7b-32768
-
-### DeepSeek (Cloud)
-- deepseek-chat
-- deepseek-coder
+O sistema suporta múltiplos modelos de IA através de diferentes provedores, permitindo escolha entre modelos locais e cloud conforme sua necessidade.
 
 ## 📝 Scripts Disponíveis
 
