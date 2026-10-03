@@ -12,3 +12,6 @@ out/
 
 tsconfig.tsbuildinfo
 *.commitmsg.tmp
+
+# AI Provider Config (cópia local de ai-providers.example.json)
+ai-providers.json
